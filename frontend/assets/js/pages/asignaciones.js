@@ -230,6 +230,12 @@ function resetForm() {
 
 asignacionFecha.addEventListener("change", actualizarVehiculosBloqueados);
 
+// Editar/Eliminar piden el mismo permiso que crear (asignaciones.create, ver
+// asignaciones.routes.js): sin el, no se pintan ni los botones ni su columna.
+function puedeGestionarAsignaciones() {
+    return Boolean(window.VehiAmb.auth?.hasPermission?.("asignaciones.create"));
+}
+
 function renderRow(item, indice) {
     return `
         <tr>
@@ -239,10 +245,10 @@ function renderRow(item, indice) {
             <td>${escapeHtml(item.telefono || "--")}</td>
             <td>${escapeHtml(item.vehiculo_placa || "Sin vehículo")}</td>
             <td>${escapeHtml(item.observaciones || "--")}</td>
-            <td>
+            ${puedeGestionarAsignaciones() ? `<td>
                 <button type="button" class="btn-secondary" data-editar-asignacion="${item.id}">Editar</button>
                 <button type="button" class="btn-secondary" data-eliminar-asignacion="${item.id}">Eliminar</button>
-            </td>
+            </td>` : ""}
         </tr>
     `;
 }
@@ -401,8 +407,9 @@ asignacionesTableBody.addEventListener("click", async (event) => {
 });
 
 document.addEventListener("DOMContentLoaded", async () => {
-    if (!window.VehiAmb.auth?.hasPermission?.("asignaciones.create")) {
+    if (!puedeGestionarAsignaciones()) {
         asignacionForm.closest(".section-card")?.classList.add("hidden");
+        asignacionForm.closest(".module-grid")?.querySelector("table thead th:last-child")?.classList.add("hidden");
     }
 
     asignacionesFiltroFecha.value = hoyISO();

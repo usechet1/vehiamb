@@ -126,6 +126,12 @@ function avatarConductor(item) {
     return escapeHtml(iniciales || "?");
 }
 
+// Editar abre el formulario, que no existe para quien no tiene permiso: sin
+// permiso no se pinta ni el boton ni su columna.
+function puedeGestionarConductores() {
+    return Boolean(window.VehiAmb.auth?.hasPermission?.("conductores.manage"));
+}
+
 function renderRow(item) {
     return `
         <tr>
@@ -140,7 +146,7 @@ function renderRow(item) {
             <td class="conductores-col-correo">${escapeHtml(item.email || "--")}</td>
             <td>${escapeHtml(item.licencias_resumen || "Sin licencias")}</td>
             <td><span class="badge ${item.estado === "activo" ? "badge-verde" : "badge-rojo"}">${item.estado === "activo" ? "Activo" : "Inactivo"}</span></td>
-            <td><button type="button" class="btn-secondary" data-editar-conductor="${item.id}">Editar</button></td>
+            ${puedeGestionarConductores() ? `<td><button type="button" class="btn-secondary" data-editar-conductor="${item.id}">Editar</button></td>` : ""}
         </tr>
     `;
 }
@@ -413,9 +419,10 @@ conductorLicenciaForm.addEventListener("submit", async (event) => {
 });
 
 document.addEventListener("DOMContentLoaded", () => {
-    if (!window.VehiAmb.auth?.hasPermission?.("conductores.manage")) {
+    if (!puedeGestionarConductores()) {
         conductorForm.closest(".section-card")?.classList.add("hidden");
         conductorLicenciasSection.classList.add("hidden");
+        document.querySelector("#conductoresTable thead th:last-child")?.classList.add("hidden");
     }
 
     resetForm();

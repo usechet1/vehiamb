@@ -4598,6 +4598,19 @@ input[type="month"] {
     align-items: start;
 }
 
+/* Quien no tiene permiso de crear (Conductores, Asignacion de rutas) no ve
+   el formulario: si la columna izquierda se queda sin nada visible, se quita
+   y la lista ocupa todo el ancho en vez de dejar un hueco en blanco. */
+.module-grid > .stack:not(:has(> :not(.hidden))) {
+    display: none;
+}
+
+/* (Sin :has anidado -- el navegador no lo acepta: "la grilla NO tiene una
+   primera columna con algo visible".) */
+.module-grid:not(:has(> .stack:first-child > :not(.hidden))) {
+    grid-template-columns: minmax(0, 1fr);
+}
+
 .module-grid > .hidden + * {
     grid-column: 1 / -1;
 }
