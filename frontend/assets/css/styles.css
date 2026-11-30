@@ -1214,6 +1214,11 @@ label[for="loginPassword"] {
     gap: 10px;
 }
 
+/* Con un nombre largo (tabla de Conductores) el circulo no debe aplastarse. */
+.user-list-identity .user-avatar {
+    flex-shrink: 0;
+}
+
 /* Misma fila que la lista de usuarios, pero es la unica identidad del
    drawer -- sin filas alrededor compitiendo por atencion, el avatar puede
    ser mas grande que el de esa lista (34px) sin verse fuera de lugar. */

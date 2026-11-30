@@ -115,10 +115,26 @@ function nombreCompleto(item) {
     return `${item.nombres} ${item.apellidos}`.trim();
 }
 
+// Foto de la cuenta de usuario vinculada (misma que se ve en Usuarios). Sin
+// foto -- o sin usuario vinculado -- se muestran las iniciales de nombre y
+// apellido (no las dos primeras palabras: "JOSE EDILBERTO" daria "JE").
+function avatarConductor(item) {
+    if (item.usuario_foto_url) {
+        return `<img src="${escapeHtml(window.VehiAmb.api.getAssetUrl(item.usuario_foto_url))}" alt="" loading="lazy" style="object-position: ${escapeHtml(item.usuario_foto_posicion || "50% 50%")}">`;
+    }
+    const iniciales = `${String(item.nombres || "").trim().charAt(0)}${String(item.apellidos || "").trim().charAt(0)}`.toUpperCase();
+    return escapeHtml(iniciales || "?");
+}
+
 function renderRow(item) {
     return `
         <tr>
-            <td>${escapeHtml(nombreCompleto(item))}</td>
+            <td>
+                <div class="user-list-identity">
+                    <div class="user-avatar">${avatarConductor(item)}</div>
+                    <span>${escapeHtml(nombreCompleto(item))}</span>
+                </div>
+            </td>
             <td>${escapeHtml(item.cedula || "--")}</td>
             <td class="conductores-col-telefono">${escapeHtml(item.telefono || "--")}</td>
             <td class="conductores-col-correo">${escapeHtml(item.email || "--")}</td>

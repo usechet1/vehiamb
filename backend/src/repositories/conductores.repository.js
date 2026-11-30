@@ -29,6 +29,15 @@ const LICENCIAS_RESUMEN_SUBQUERY = `
   ) AS licencias_resumen
 `;
 
+// El conductor no tiene foto propia: se usa la de su cuenta de usuario
+// vinculada (usuarios.foto_url, la que se sube en Usuarios). Subconsultas en
+// vez de JOIN para no volver ambiguas las columnas sin prefijo del WHERE
+// (empresa_id, estado, email existen en ambas tablas).
+const FOTO_USUARIO_SUBQUERY = `
+  (SELECT u.foto_url FROM usuarios u WHERE u.id = conductores.usuario_id) AS usuario_foto_url,
+  (SELECT u.foto_posicion FROM usuarios u WHERE u.id = conductores.usuario_id) AS usuario_foto_posicion
+`;
+
 function buildWhereClause(filters, empresaId) {
   const conditions = ["empresa_id = ?"];
   const values = [empresaId];
@@ -56,7 +65,7 @@ async function findAll(filters = {}, empresaId) {
   const offset = filters.offset || 0;
 
   const rowsPromise = db.all(
-    `SELECT conductores.*, ${LICENCIAS_RESUMEN_SUBQUERY} FROM conductores ${whereClause} ORDER BY ${ORDER_BY} LIMIT ? OFFSET ?`,
+    `SELECT conductores.*, ${LICENCIAS_RESUMEN_SUBQUERY}, ${FOTO_USUARIO_SUBQUERY} FROM conductores ${whereClause} ORDER BY ${ORDER_BY} LIMIT ? OFFSET ?`,
     [...values, limit, offset]
   );
 
@@ -69,7 +78,7 @@ async function findAll(filters = {}, empresaId) {
 
 async function findById(id, empresaId) {
   return db.get(
-    `SELECT conductores.*, ${LICENCIAS_RESUMEN_SUBQUERY} FROM conductores WHERE id = ? AND empresa_id = ?`,
+    `SELECT conductores.*, ${LICENCIAS_RESUMEN_SUBQUERY}, ${FOTO_USUARIO_SUBQUERY} FROM conductores WHERE id = ? AND empresa_id = ?`,
     [id, empresaId]
   );
 }
