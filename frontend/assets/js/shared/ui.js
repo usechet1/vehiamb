@@ -553,3 +553,68 @@ window.VehiAmb.adjuntos = {
         else input.value = "";
     }
 };
+
+// Visor de foto en grande (por ahora: fotos de Usuarios y Conductores, que en
+// la lista son un circulo de 40px). Cualquier elemento con data-ver-foto="url"
+// (y opcional data-ver-foto-titulo) la abre al tocarlo; se cierra tocando
+// fuera de la foto, con la X o con Escape. El listener va en fase de captura
+// para que el clic no llegue ademas a la fila que contiene la foto.
+window.VehiAmb.visorFoto = (() => {
+    let overlay = null;
+    let focoAnterior = null;
+
+    function onKeydown(event) {
+        if (event.key === "Escape") cerrar();
+    }
+
+    function cerrar() {
+        if (!overlay) return;
+        overlay.remove();
+        overlay = null;
+        document.removeEventListener("keydown", onKeydown);
+        focoAnterior?.focus?.();
+    }
+
+    function abrir(url, titulo = "") {
+        if (!url) return;
+        cerrar();
+        focoAnterior = document.activeElement;
+
+        overlay = document.createElement("div");
+        overlay.className = "visor-foto";
+        overlay.setAttribute("role", "dialog");
+        overlay.setAttribute("aria-modal", "true");
+        overlay.setAttribute("aria-label", titulo || "Foto");
+        overlay.innerHTML = `
+            <button type="button" class="visor-foto-cerrar" aria-label="Cerrar">×</button>
+            <figure class="visor-foto-figura">
+                <img alt="">
+                <figcaption></figcaption>
+            </figure>
+        `;
+        const img = overlay.querySelector("img");
+        img.src = url;
+        img.alt = titulo || "Foto";
+        const caption = overlay.querySelector("figcaption");
+        caption.textContent = titulo;
+        caption.hidden = !titulo;
+
+        overlay.addEventListener("click", (event) => {
+            if (event.target !== img) cerrar();
+        });
+
+        document.body.appendChild(overlay);
+        document.addEventListener("keydown", onKeydown);
+        overlay.querySelector(".visor-foto-cerrar").focus();
+    }
+
+    document.addEventListener("click", (event) => {
+        const disparador = event.target.closest?.("[data-ver-foto]");
+        if (!disparador) return;
+        event.preventDefault();
+        event.stopPropagation();
+        abrir(disparador.dataset.verFoto, disparador.dataset.verFotoTitulo || "");
+    }, true);
+
+    return { abrir, cerrar };
+})();

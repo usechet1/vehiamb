@@ -291,11 +291,11 @@ function renderUsers(rows) {
         <article class="admin-user-item">
             <div class="record-top">
                 <div class="user-list-identity">
-                    <div class="user-avatar">
-                        ${user.foto_url
-                            ? `<img src="${window.VehiAmb.api.getAssetUrl(user.foto_url)}" alt="" style="object-position: ${escapeHtml(user.foto_posicion || "50% 50%")}">`
-                            : window.getInitials(user.nombre)}
-                    </div>
+                    ${user.foto_url
+                        ? `<button type="button" class="user-avatar user-avatar--ampliable" data-ver-foto="${escapeHtml(window.VehiAmb.api.getAssetUrl(user.foto_url))}" data-ver-foto-titulo="${escapeHtml(user.nombre)}" aria-label="Ver foto de ${escapeHtml(user.nombre)}">
+                            <img src="${window.VehiAmb.api.getAssetUrl(user.foto_url)}" alt="" style="object-position: ${escapeHtml(user.foto_posicion || "50% 50%")}">
+                        </button>`
+                        : `<div class="user-avatar">${window.getInitials(user.nombre)}</div>`}
                     <div>
                         <span class="record-title">${escapeHtml(user.nombre)}</span>
                         <span class="record-sub">${escapeHtml(user.email)}</span>
