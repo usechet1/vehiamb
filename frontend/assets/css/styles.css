@@ -156,58 +156,6 @@ a {
     }
 }
 
-/* Login con camion 3D de fondo (login-3d.js): el login queda igual que
-   siempre (panel centrado); el camion gira pequeno y tenue en la esquina
-   inferior izquierda, sin recibir clics. Solo en pantallas anchas (en el
-   telefono quedaria tapado por el panel). Sin WebGL o sin CDN no aparece. */
-.login-stage {
-    display: contents;
-}
-
-.login-3d {
-    position: fixed;
-    left: clamp(16px, 4vw, 72px);
-    bottom: clamp(48px, 9vh, 110px);
-    z-index: 0;
-    width: min(26vw, 320px);
-    height: min(18vw, 220px);
-    opacity: 0;
-    transition: opacity 1s ease;
-    pointer-events: none;
-}
-
-.login-3d.is-listo {
-    opacity: 0.7;
-}
-
-@media (max-width: 899px) {
-    .login-3d {
-        display: none;
-    }
-}
-
-.login-3d canvas {
-    display: block;
-    width: 100%;
-    height: 100%;
-}
-
-.login-stage--sin-3d .login-3d {
-    display: none;
-}
-
-.login-shell > .login-stage > .login-panel,
-.login-shell > .app-footer {
-    position: relative;
-    z-index: 1;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .login-3d {
-        transition: none;
-    }
-}
-
 label[for="loginEmail"],
 label[for="loginPassword"] {
     font-size: 0.95rem;
