@@ -9,7 +9,7 @@
 // login queda como siempre (clase login-stage--sin-3d).
 (function () {
     const THREE_URL = "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js";
-    const PLACA = "NUT959";
+    const PLACA = "AMB 999";
     const LETRERO_PARABRISAS = "AMBIENTES CERÁMICOS";
 
     const stage = document.querySelector(".login-stage");
@@ -86,7 +86,7 @@
             ctx.font = "bold 112px Arial, sans-serif";
             ctx.textAlign = "center";
             ctx.textBaseline = "middle";
-            ctx.fillText(PLACA, w / 2, h / 2 + 6);
+            ctx.fillText(PLACA, w / 2, h / 2 + 6, w - 48);
         });
     }
 
