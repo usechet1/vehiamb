@@ -45,6 +45,13 @@
     }
 
     function iniciar() {
+        // En pantallas angostas el CSS lo oculta (quedaria detras del panel):
+        // ni se descarga three.js.
+        if (window.matchMedia("(max-width: 899px)").matches) {
+            desactivar();
+            return;
+        }
+
         if (!soportaWebGL()) {
             desactivar();
             return;
@@ -351,7 +358,7 @@
             // de alto) quepa completo en cualquier proporcion del contenedor.
             const medioVertical = THREE.MathUtils.degToRad(camara.fov / 2);
             const medioHorizontal = Math.atan(Math.tan(medioVertical) * camara.aspect);
-            const distancia = Math.max(3.6 / Math.tan(medioHorizontal), 1.9 / Math.tan(medioVertical)) * 1.25;
+            const distancia = Math.max(3.6 / Math.tan(medioHorizontal), 1.9 / Math.tan(medioVertical)) * 1.04;
 
             camara.position.set(0, objetivo.y + distancia * Math.sin(ELEVACION), distancia * Math.cos(ELEVACION));
             camara.lookAt(objetivo);
