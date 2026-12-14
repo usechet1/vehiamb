@@ -156,35 +156,24 @@ a {
     }
 }
 
-/* Login con camion 3D (login-3d.js): en escritorio la escena a la izquierda y
-   el panel a la derecha; en telefono la escena arriba, mas bajita. Si no hay
-   WebGL o el CDN falla, login-stage--sin-3d deja el login como antes. */
+/* Login con camion 3D de fondo (login-3d.js): el login queda igual que
+   siempre (panel centrado); el camion gira detras, tenue, ocupando toda la
+   pantalla y sin recibir clics. Sin WebGL o sin CDN simplemente no aparece. */
 .login-stage {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    width: 100%;
+    display: contents;
 }
 
 .login-3d {
-    position: relative;
-    width: min(100%, 440px);
-    height: 200px;
-    margin-bottom: 6px;
+    position: fixed;
+    inset: 0;
+    z-index: 0;
     opacity: 0;
-    transform: translateY(8px);
-    transition: opacity 0.6s ease, transform 0.6s ease;
-    cursor: grab;
-    touch-action: pan-y;
+    transition: opacity 1s ease;
+    pointer-events: none;
 }
 
 .login-3d.is-listo {
-    opacity: 1;
-    transform: none;
-}
-
-.login-3d.is-arrastrando {
-    cursor: grabbing;
+    opacity: 0.45;
 }
 
 .login-3d canvas {
@@ -197,34 +186,15 @@ a {
     display: none;
 }
 
-@media (min-width: 900px) {
-    .login-stage {
-        display: grid;
-        grid-template-columns: minmax(0, 640px) 400px;
-        justify-content: center;
-        align-items: center;
-        gap: clamp(24px, 4vw, 64px);
-    }
-
-    .login-stage .login-panel {
-        width: 100%;
-    }
-
-    .login-3d {
-        width: 100%;
-        height: clamp(320px, 62vh, 520px);
-        margin-bottom: 0;
-    }
-
-    .login-stage--sin-3d {
-        grid-template-columns: 400px;
-    }
+.login-shell > .login-stage > .login-panel,
+.login-shell > .app-footer {
+    position: relative;
+    z-index: 1;
 }
 
 @media (prefers-reduced-motion: reduce) {
     .login-3d {
         transition: none;
-        transform: none;
     }
 }
 

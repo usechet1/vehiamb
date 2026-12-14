@@ -1,7 +1,7 @@
 // Camion 3D del login: modelo procedural (sin archivos .glb) de un camion
 // tipo cabina sobre motor -- cabina blanca, carroceria con carpa negra y
 // listones de madera, cinta reflectiva roja/blanca -- girando lento como en
-// una tornamesa. Se puede arrastrar para girarlo a mano.
+// una tornamesa, de fondo detras del panel de ingreso.
 //
 // Three.js se carga por CDN *despues* de que la pagina termina de cargar,
 // para que el formulario de ingreso nunca espere por la escena. Si el CDN
@@ -307,7 +307,7 @@
     }
 
     // ---------------------------------------------------------------------
-    // Escena, camara, giro y arrastre
+    // Escena, camara y giro
     // ---------------------------------------------------------------------
     function montarEscena() {
         let renderer;
@@ -318,7 +318,7 @@
             return;
         }
 
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
         renderer.setClearColor(0x000000, 0);
         contenedor.appendChild(renderer.domElement);
 
@@ -351,7 +351,7 @@
             // de alto) quepa completo en cualquier proporcion del contenedor.
             const medioVertical = THREE.MathUtils.degToRad(camara.fov / 2);
             const medioHorizontal = Math.atan(Math.tan(medioVertical) * camara.aspect);
-            const distancia = Math.max(3.6 / Math.tan(medioHorizontal), 1.9 / Math.tan(medioVertical)) * 1.04;
+            const distancia = Math.max(3.6 / Math.tan(medioHorizontal), 1.9 / Math.tan(medioVertical)) * 1.25;
 
             camara.position.set(0, objetivo.y + distancia * Math.sin(ELEVACION), distancia * Math.cos(ELEVACION));
             camara.lookAt(objetivo);
@@ -363,39 +363,6 @@
             renderer.render(escena, camara);
         }
 
-        // Arrastre horizontal para girarlo a mano (touch-action: pan-y en el
-        // CSS deja el desplazamiento vertical de la pagina intacto en el
-        // telefono).
-        let arrastrando = false;
-        let ultimoX = 0;
-        let inercia = 0;
-        const canvas = renderer.domElement;
-
-        canvas.addEventListener("pointerdown", (event) => {
-            arrastrando = true;
-            ultimoX = event.clientX;
-            inercia = 0;
-            canvas.setPointerCapture(event.pointerId);
-            contenedor.classList.add("is-arrastrando");
-        });
-
-        canvas.addEventListener("pointermove", (event) => {
-            if (!arrastrando) return;
-            const delta = (event.clientX - ultimoX) * 0.01;
-            ultimoX = event.clientX;
-            camion.rotation.y += delta;
-            inercia = delta;
-            if (reducirMovimiento) pintar();
-        });
-
-        function soltar() {
-            arrastrando = false;
-            contenedor.classList.remove("is-arrastrando");
-        }
-
-        canvas.addEventListener("pointerup", soltar);
-        canvas.addEventListener("pointercancel", soltar);
-
         const VELOCIDAD = 0.32; // rad/s
         let anterior = performance.now();
 
@@ -403,14 +370,7 @@
             const dt = Math.min((ahora - anterior) / 1000, 0.05);
             anterior = ahora;
 
-            if (!arrastrando) {
-                if (Math.abs(inercia) > 0.0005) {
-                    camion.rotation.y += inercia;
-                    inercia *= 0.92;
-                } else {
-                    camion.rotation.y -= VELOCIDAD * dt;
-                }
-            }
+            camion.rotation.y -= VELOCIDAD * dt;
 
             pintar();
             requestAnimationFrame(cuadro);
