@@ -618,3 +618,70 @@ window.VehiAmb.visorFoto = (() => {
 
     return { abrir, cerrar };
 })();
+
+// Loader 3D: camioncito (carroceria negra + cabina blanca) hecho con cajas CSS
+// en 3D que gira sobre si mismo. Solo CSS -- no carga three.js.
+// Uso: contenedor.innerHTML = window.VehiAmb.ui.truckLoaderHtml("Cargando...")
+window.VehiAmb.ui.truckLoaderHtml = function truckLoaderHtml(texto) {
+    const caras = '<i class="tl-cara tl-lado"></i><i class="tl-cara tl-lado tl-lado--b"></i><i class="tl-cara tl-punta"></i><i class="tl-cara tl-punta tl-punta--b"></i><i class="tl-cara tl-techo"></i>';
+    const etiqueta = texto ? `<span class="truck-loader-texto">${String(texto).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c])}</span>` : "";
+
+    return `
+        <div class="truck-loader" role="status" aria-live="polite">
+            <div class="truck-loader-escena" aria-hidden="true">
+                <div class="truck-loader-camion">
+                    <div class="tl-caja tl-carga">${caras}</div>
+                    <div class="tl-caja tl-cabina">${caras}</div>
+                    <span class="tl-rueda tl-rueda--1"></span>
+                    <span class="tl-rueda tl-rueda--2"></span>
+                    <span class="tl-rueda tl-rueda--3"></span>
+                    <span class="tl-rueda tl-rueda--4"></span>
+                </div>
+                <span class="truck-loader-sombra"></span>
+            </div>
+            ${etiqueta}
+        </div>
+    `;
+};
+
+// Inclinacion 3D al pasar el mouse por tarjetas (vehiculos e Inicio). Solo
+// con mouse real (no tactil) y respetando "reducir movimiento" del sistema.
+(function () {
+    const SELECTOR = ".vehicle-flip, .dash-card";
+    const conMouse = window.matchMedia("(hover: hover) and (pointer: fine)");
+    const reducir = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let actual = null;
+
+    function soltar(elemento) {
+        elemento.classList.remove("is-tilt");
+        ["--tilt-x", "--tilt-y", "--brillo-x", "--brillo-y"].forEach((prop) => elemento.style.removeProperty(prop));
+    }
+
+    document.addEventListener("pointermove", (event) => {
+        if (event.pointerType !== "mouse" || !conMouse.matches || reducir.matches) return;
+
+        const elemento = event.target.closest?.(SELECTOR) || null;
+        if (elemento !== actual) {
+            if (actual) soltar(actual);
+            actual = elemento;
+        }
+        if (!elemento) return;
+
+        const caja = elemento.getBoundingClientRect();
+        if (!caja.width || !caja.height) return;
+        const x = Math.min(Math.max((event.clientX - caja.left) / caja.width, 0), 1);
+        const y = Math.min(Math.max((event.clientY - caja.top) / caja.height, 0), 1);
+        const maximo = elemento.classList.contains("dash-card") ? 8 : 5;
+
+        elemento.style.setProperty("--tilt-y", `${((x - 0.5) * 2 * maximo).toFixed(2)}deg`);
+        elemento.style.setProperty("--tilt-x", `${((0.5 - y) * 2 * maximo).toFixed(2)}deg`);
+        elemento.style.setProperty("--brillo-x", `${(x * 100).toFixed(1)}%`);
+        elemento.style.setProperty("--brillo-y", `${(y * 100).toFixed(1)}%`);
+        elemento.classList.add("is-tilt");
+    }, { passive: true });
+
+    document.documentElement.addEventListener("mouseleave", () => {
+        if (actual) soltar(actual);
+        actual = null;
+    });
+})();

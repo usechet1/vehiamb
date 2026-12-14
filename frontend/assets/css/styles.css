@@ -8551,3 +8551,354 @@ button.resumen-vehiculo {
         gap: 8px;
     }
 }
+
+/* ===========================================================================
+   Tarjeta de vehiculo que se voltea (vehicles.js): frente = la tarjeta de
+   siempre; reverso = documentos y mantenimiento. La inclinacion con el mouse
+   (ui.js) se suma al mismo transform del volteo.
+   =========================================================================== */
+.vehicle-flip {
+    position: relative;
+    perspective: 1100px;
+    animation: fadeIn 0.25s ease forwards;
+}
+
+.vehicle-flip-inner {
+    position: relative;
+    height: 100%;
+    transform-style: preserve-3d;
+    transform:
+        translateY(var(--tilt-lift, 0px))
+        rotateX(var(--tilt-x, 0deg))
+        rotateY(calc(var(--tilt-y, 0deg) + var(--flip, 0deg)));
+    transition: transform 0.6s cubic-bezier(0.3, 0.7, 0.25, 1);
+}
+
+.vehicle-flip.is-volteada {
+    --flip: 180deg;
+}
+
+.vehicle-card.vehicle-flip-front,
+.vehicle-card.vehicle-flip-back {
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
+    animation: none;
+}
+
+.vehicle-card.vehicle-flip-front {
+    height: 100%;
+}
+
+.vehicle-card.vehicle-flip-back {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 16px 16px 14px 20px;
+    transform: rotateY(180deg);
+}
+
+.vehicle-back-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.vehicle-back-title {
+    flex: 1;
+    color: var(--color-muted);
+    font-size: 0.74rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.vehicle-back-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    margin: 6px -6px 0 0;
+    padding-right: 6px;
+}
+
+.vehicle-back-section h4 {
+    margin: 10px 0 4px;
+    color: var(--color-muted);
+    font-size: 0.7rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.vehicle-back-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 0;
+    border-bottom: 1px dashed var(--color-border);
+    color: var(--color-ink);
+    font-size: 0.82rem;
+}
+
+.vehicle-back-row:last-child {
+    border-bottom: none;
+}
+
+.vehicle-back-row small {
+    display: block;
+    color: var(--color-muted);
+    font-size: 0.7rem;
+}
+
+.vehicle-back-value {
+    color: var(--color-ink-soft);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.vehicle-back-empty {
+    color: var(--color-muted);
+    font-size: 0.8rem;
+}
+
+.vb-chip {
+    flex-shrink: 0;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.vb-chip--ok {
+    background: var(--color-success-bg);
+    color: var(--color-success);
+}
+
+.vb-chip--alerta {
+    background: var(--color-warning-bg);
+    color: var(--color-warning);
+}
+
+.vb-chip--mal {
+    background: #fdeaec;
+    color: var(--color-primary-dark);
+}
+
+.vb-chip--falta {
+    border: 1px dashed var(--color-border);
+    background: var(--color-surface-2);
+    color: var(--color-muted);
+}
+
+.vehicle-back-link {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--color-border);
+    color: var(--color-primary);
+    font-size: 0.82rem;
+    font-weight: 600;
+    text-align: center;
+}
+
+.vehicle-back-link:hover {
+    text-decoration: underline;
+}
+
+/* Inclinacion con el mouse (ui.js pone .is-tilt y las variables). */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .vehicle-flip.is-tilt {
+        --tilt-lift: -4px;
+    }
+
+    .vehicle-flip.is-tilt:not(.is-girando) .vehicle-flip-inner {
+        transition-duration: 0.12s;
+        transition-timing-function: linear;
+    }
+
+    .vehicle-flip.is-tilt .vehicle-card {
+        box-shadow: 0 22px 40px rgba(24, 32, 43, 0.16);
+    }
+
+    /* Brillo que sigue al mouse sobre el frente. */
+    .vehicle-flip-front::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        background: radial-gradient(circle at var(--brillo-x, 50%) var(--brillo-y, 50%), rgba(255, 255, 255, 0.35), transparent 55%);
+        opacity: 0;
+        transition: opacity 0.2s ease;
+        pointer-events: none;
+    }
+
+    .vehicle-flip.is-tilt .vehicle-flip-front::after {
+        opacity: 1;
+    }
+
+    .dash-card.is-tilt {
+        transform: perspective(600px) translateY(-2px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+        transition: transform 0.08s linear, box-shadow 0.15s ease;
+        box-shadow: 0 14px 28px rgba(24, 32, 43, 0.14);
+    }
+
+    .dash-card::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(circle at var(--brillo-x, 50%) var(--brillo-y, 50%), rgba(255, 255, 255, 0.45), transparent 60%);
+        opacity: 0;
+        transition: opacity 0.2s ease;
+        pointer-events: none;
+    }
+
+    .dash-card.is-tilt::after {
+        opacity: 1;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .vehicle-flip-inner {
+        transition: none;
+    }
+}
+
+/* ===========================================================================
+   Loader 3D (ui.truckLoaderHtml): cajas CSS en 3D girando.
+   Cada .tl-caja define --l (largo), --h (alto), --d (ancho) y sus 5 caras
+   visibles se arman alrededor de su centro.
+   =========================================================================== */
+.truck-loader {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 18px 0 10px;
+    color: var(--color-muted);
+    font-size: 0.8rem;
+}
+
+.truck-loader-escena {
+    position: relative;
+    width: 84px;
+    height: 64px;
+    perspective: 420px;
+}
+
+.truck-loader-camion {
+    position: absolute;
+    left: 50%;
+    top: 46%;
+    transform-style: preserve-3d;
+    animation: truck-loader-giro 2.6s linear infinite;
+}
+
+.tl-caja {
+    position: absolute;
+    transform-style: preserve-3d;
+}
+
+.tl-carga {
+    --l: 40px;
+    --h: 26px;
+    --d: 22px;
+    --cara: #1f2227;
+    --borde: #2f343b;
+    transform: translateX(-7px);
+}
+
+.tl-cabina {
+    --l: 14px;
+    --h: 19px;
+    --d: 22px;
+    --cara: #f4f5f7;
+    --borde: #cfd5dd;
+    transform: translateX(21px) translateY(3.5px);
+}
+
+.tl-cara {
+    position: absolute;
+    left: 0;
+    top: 0;
+    background: var(--cara);
+    border: 1px solid var(--borde);
+}
+
+.tl-lado {
+    width: var(--l);
+    height: var(--h);
+    transform: translate(-50%, -50%) translateZ(calc(var(--d) / 2));
+}
+
+.tl-lado--b {
+    transform: translate(-50%, -50%) rotateY(180deg) translateZ(calc(var(--d) / 2));
+}
+
+.tl-carga .tl-lado {
+    /* Cinta reflectiva roja/blanca al pie de la carroceria. */
+    background:
+        repeating-linear-gradient(90deg, #d4152b 0 4px, #f4f4f4 4px 8px) left bottom / 100% 3px no-repeat,
+        repeating-linear-gradient(90deg, transparent 0 9px, #8b5a2b 9px 10px) 0 6px / 100% 3px no-repeat,
+        var(--cara);
+}
+
+.tl-punta {
+    width: var(--d);
+    height: var(--h);
+    transform: translate(-50%, -50%) rotateY(90deg) translateZ(calc(var(--l) / 2));
+}
+
+.tl-punta--b {
+    transform: translate(-50%, -50%) rotateY(-90deg) translateZ(calc(var(--l) / 2));
+}
+
+.tl-cabina .tl-punta:not(.tl-punta--b) {
+    /* Parabrisas oscuro en el frente de la cabina. */
+    background: linear-gradient(180deg, #f4f5f7 0 12%, #1b2430 12% 52%, #f4f5f7 52%);
+}
+
+.tl-techo {
+    width: var(--l);
+    height: var(--d);
+    transform: translate(-50%, -50%) rotateX(90deg) translateZ(calc(var(--h) / 2));
+}
+
+.tl-rueda {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 9px;
+    height: 9px;
+    margin: -4.5px 0 0 -4.5px;
+    border: 2px solid #111;
+    border-radius: 50%;
+    background: #9aa1ab;
+}
+
+.tl-rueda--1 { transform: translate3d(-17px, 14px, 11.5px); }
+.tl-rueda--2 { transform: translate3d(21px, 14px, 11.5px); }
+.tl-rueda--3 { transform: translate3d(-17px, 14px, -11.5px) rotateY(180deg); }
+.tl-rueda--4 { transform: translate3d(21px, 14px, -11.5px) rotateY(180deg); }
+
+.truck-loader-sombra {
+    position: absolute;
+    left: 50%;
+    bottom: 2px;
+    width: 64px;
+    height: 10px;
+    margin-left: -32px;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(24, 32, 43, 0.22), transparent);
+}
+
+@keyframes truck-loader-giro {
+    from { transform: rotateX(-18deg) rotateY(0deg); }
+    to { transform: rotateX(-18deg) rotateY(-360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .truck-loader-camion {
+        animation-duration: 8s;
+    }
+}
