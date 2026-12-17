@@ -144,10 +144,16 @@ const ESTADOS_VEHICULO_LABEL = {
 };
 
 async function cargarCatalogos() {
+    // Cada consulta se etiqueta para que el mensaje de error diga cual fallo
+    // y por que (permiso, sesion, servidor), en vez de un texto generico.
+    const conNombre = (nombre, promesa) => promesa.catch((error) => {
+        throw new Error(`${nombre}: ${error?.message || "error desconocido"}`);
+    });
+
     const [conductores, vehiculosCatalogo, departamentos] = await Promise.all([
-        window.VehiAmb.api.getConductoresCatalogo(),
-        window.VehiAmb.api.getVehiculosCatalogo(),
-        window.VehiAmb.ubicaciones.cargarDepartamentosCiudades()
+        conNombre("Conductores", window.VehiAmb.api.getConductoresCatalogo()),
+        conNombre("Vehículos", window.VehiAmb.api.getVehiculosCatalogo()),
+        conNombre("Departamentos y ciudades", window.VehiAmb.ubicaciones.cargarDepartamentosCiudades())
     ]);
 
     // Los montacargas no salen a ruta: se excluyen del selector de
@@ -415,12 +421,20 @@ document.addEventListener("DOMContentLoaded", async () => {
     asignacionesFiltroFecha.value = hoyISO();
     asignacionFecha.value = hoyISO();
 
-    try {
-        await cargarCatalogos();
-        resetDestinos();
-        await actualizarVehiculosBloqueados();
-    } catch (error) {
-        window.VehiAmb.ui.showMessage(mensaje, "No se pudieron cargar conductores/vehículos/rutas", "error");
+    // Los catalogos (conductores, vehiculos, departamentos) solo alimentan el
+    // formulario de crear/editar. Quien no puede gestionar asignaciones no ve
+    // ese formulario, asi que no se piden: si su rol ademas no tiene
+    // conductores.view o vehicles.view, pedirlos solo producia un error
+    // en pantalla sin ninguna utilidad.
+    if (puedeGestionarAsignaciones()) {
+        try {
+            await cargarCatalogos();
+            resetDestinos();
+            await actualizarVehiculosBloqueados();
+        } catch (error) {
+            console.error("Error cargando catalogos de asignaciones:", error);
+            window.VehiAmb.ui.showMessage(mensaje, `No se pudieron cargar los datos del formulario. ${error.message || ""}`.trim(), "error");
+        }
     }
 
     await cargarAsignaciones();
