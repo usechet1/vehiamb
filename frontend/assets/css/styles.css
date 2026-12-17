@@ -9237,3 +9237,95 @@ button.resumen-vehiculo {
 .asig-fila-doble .form-group {
     min-width: 0;
 }
+
+
+/* Asignaciones: modo edicion bien visible (ambar). */
+.asig-edit-banner {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid rgba(161, 92, 9, 0.35);
+    border-radius: var(--radius-sm);
+    background: var(--color-warning-bg);
+    color: var(--color-warning);
+}
+
+.asig-edit-banner > svg {
+    flex-shrink: 0;
+    width: 22px;
+    height: 22px;
+}
+
+.asig-edit-banner-texto {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.asig-edit-banner-texto strong {
+    color: var(--color-ink);
+    font-size: 0.95rem;
+    overflow-wrap: anywhere;
+}
+
+.asig-edit-banner-texto span {
+    color: var(--color-warning);
+    font-size: 0.8rem;
+}
+
+.asignaciones-grid .section-card.is-editando {
+    border-color: var(--color-warning);
+    box-shadow: 0 0 0 3px rgba(161, 92, 9, 0.18), var(--shadow);
+    animation: asigEditandoPulso 0.9s ease-out;
+}
+
+.asignaciones-grid .section-card.is-editando .section-card-head {
+    background: linear-gradient(180deg, #fff8e8 0%, var(--color-warning-bg) 100%);
+}
+
+.asignaciones-grid .section-card.is-editando .section-card-head::before {
+    background: var(--color-warning);
+}
+
+.asignaciones-grid .section-card.is-editando .section-card-head h2 {
+    color: var(--color-warning);
+}
+
+@keyframes asigEditandoPulso {
+    0% { box-shadow: 0 0 0 0 rgba(161, 92, 9, 0.55), var(--shadow); }
+    60% { box-shadow: 0 0 0 10px rgba(161, 92, 9, 0), var(--shadow); }
+    100% { box-shadow: 0 0 0 3px rgba(161, 92, 9, 0.18), var(--shadow); }
+}
+
+/* Fila que se esta editando en la tabla del reporte. */
+#asignacionesTable tr.is-editando td {
+    background: var(--color-warning-bg);
+}
+
+#asignacionesTable tr.is-editando td:first-child {
+    box-shadow: inset 4px 0 0 var(--color-warning);
+}
+
+#asignacionesTable tr.is-editando [data-editar-asignacion] {
+    border-color: var(--color-warning);
+    color: var(--color-warning);
+    font-weight: 700;
+}
+
+/* Fila que se esta editando en el borrador: mas marcada. */
+.asig-borrador-fila.is-editando {
+    box-shadow: inset 4px 0 0 var(--color-warning);
+}
+
+.asig-borrador-fila.is-editando [data-borrador-editar] {
+    border-color: var(--color-warning);
+    color: var(--color-warning);
+    font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .asignaciones-grid .section-card.is-editando {
+        animation: none;
+    }
+}

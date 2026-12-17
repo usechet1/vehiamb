@@ -11,6 +11,10 @@ const asignacionTelefono = document.getElementById("asignacionTelefono");
 const asignacionObservaciones = document.getElementById("asignacionObservaciones");
 const asignacionSubmitButton = document.getElementById("asignacionSubmitButton");
 const asignacionCancelEditButton = document.getElementById("asignacionCancelEditButton");
+const asignacionFormCard = asignacionForm.closest(".section-card");
+const asignacionEditBanner = document.getElementById("asignacionEditBanner");
+const asignacionEditBannerTitulo = document.getElementById("asignacionEditBannerTitulo");
+const asignacionEditBannerDetalle = document.getElementById("asignacionEditBannerDetalle");
 
 const asignacionesFilterForm = document.getElementById("asignacionesFilterForm");
 const asignacionesFiltroFecha = document.getElementById("asignacionesFiltroFecha");
@@ -447,9 +451,44 @@ asignacionConductor.addEventListener("change", () => {
 });
 
 
+// Modo edicion bien visible: la tarjeta del formulario cambia a color ambar,
+// arriba aparece "Editando: <conductor> · <placa>" y la fila que se edita
+// queda resaltada en la tabla o en el borrador. Antes solo cambiaba el
+// titulo y la asignacion "quedaba muy plana".
+function entrarModoEdicion({ titulo, nombre, detalle, boton }) {
+    asignacionFormTitle.textContent = titulo;
+    asignacionSubmitButton.textContent = boton;
+    asignacionCancelEditButton.classList.remove("hidden");
+    asignacionEditBannerTitulo.textContent = `Editando: ${nombre}`;
+    asignacionEditBannerDetalle.textContent = detalle;
+    asignacionEditBanner.classList.remove("hidden");
+
+    asignacionFormCard.classList.remove("is-editando");
+    // Reinicia la animacion de "llamar la atencion" en cada Editar.
+    void asignacionFormCard.offsetWidth;
+    asignacionFormCard.classList.add("is-editando");
+    asignacionFormCard.querySelector("details")?.setAttribute("open", "");
+}
+
+function salirModoEdicion() {
+    asignacionFormCard.classList.remove("is-editando");
+    asignacionEditBanner.classList.add("hidden");
+    marcarFilaEditandoEnTabla(null);
+}
+
+function marcarFilaEditandoEnTabla(id) {
+    asignacionesTableBody.querySelectorAll("tr[data-id]").forEach((tr) => {
+        const esta = id !== null && tr.dataset.id === String(id);
+        tr.classList.toggle("is-editando", esta);
+        const boton = tr.querySelector("[data-editar-asignacion]");
+        if (boton) boton.textContent = esta ? "Editando..." : "Editar";
+    });
+}
+
 function resetForm() {
     asignacionForm.reset();
     asignacionId.value = "";
+    salirModoEdicion();
     const veniaDelBorrador = editandoBorradorIndice !== null;
     editandoBorradorIndice = null;
     asignacionFecha.disabled = false;
@@ -471,8 +510,9 @@ function puedeGestionarAsignaciones() {
 }
 
 function renderRow(item, indice) {
+    const editando = String(item.id) === String(asignacionId.value || "");
     return `
-        <tr>
+        <tr data-id="${item.id}"${editando ? ' class="is-editando"' : ""}>
             <td>${indice + 1}</td>
             <td>${escapeHtml(item.conductor_nombre_reporte || item.conductor_nombre || "Sin conductor")}</td>
             <td>${escapeHtml(item.ruta_nombre || "--")}</td>
@@ -480,7 +520,7 @@ function renderRow(item, indice) {
             <td>${escapeHtml(item.vehiculo_placa || "Sin vehículo")}</td>
             <td>${escapeHtml(item.observaciones || "--")}</td>
             ${puedeGestionarAsignaciones() ? `<td>
-                <button type="button" class="btn-secondary" data-editar-asignacion="${item.id}">Editar</button>
+                <button type="button" class="btn-secondary" data-editar-asignacion="${item.id}">${editando ? "Editando..." : "Editar"}</button>
                 <button type="button" class="btn-secondary" data-eliminar-asignacion="${item.id}">Eliminar</button>
             </td>` : ""}
         </tr>
@@ -795,9 +835,12 @@ async function editarFilaBorrador(indice) {
         agregarFilaDestino();
     }
 
-    asignacionFormTitle.textContent = "Editar del borrador";
-    asignacionSubmitButton.textContent = "Actualizar en el borrador";
-    asignacionCancelEditButton.classList.remove("hidden");
+    entrarModoEdicion({
+        titulo: "Editar del borrador",
+        nombre: nombreFilaBorrador(fila),
+        detalle: `${placaFilaBorrador(fila)} · fila ${indice + 1} del borrador (todavía sin guardar)`,
+        boton: "Actualizar en el borrador"
+    });
     renderBorrador();
     asignacionForm.scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -1026,6 +1069,9 @@ asignacionesVacio.addEventListener("click", (event) => {
 asignacionesTableBody.addEventListener("click", async (event) => {
     const editarButton = event.target.closest("[data-editar-asignacion]");
     if (editarButton) {
+        // Si se venia editando una fila del borrador, se sale de ese modo
+        // (si no, "Guardar cambios" actualizaria el borrador en vez de esta).
+        if (editandoBorradorIndice !== null) resetForm();
         const asignaciones = await window.VehiAmb.api.getAsignacionesPorFecha(asignacionesFiltroFecha.value);
         const asignacion = asignaciones.find((item) => String(item.id) === editarButton.dataset.editarAsignacion);
         if (!asignacion) return;
@@ -1054,9 +1100,13 @@ asignacionesTableBody.addEventListener("click", async (event) => {
             agregarFilaDestino();
         }
 
-        asignacionFormTitle.textContent = "Editar asignación";
-        asignacionSubmitButton.textContent = "Guardar cambios";
-        asignacionCancelEditButton.classList.remove("hidden");
+        entrarModoEdicion({
+            titulo: "Editar asignación",
+            nombre: asignacion.conductor_nombre_reporte || asignacion.conductor_nombre || "Sin conductor",
+            detalle: `${asignacion.vehiculo_placa || "Sin vehículo"} · ${fechaLarga(String(asignacion.fecha || asignacionFecha.value).slice(0, 10))}`,
+            boton: "Guardar cambios"
+        });
+        marcarFilaEditandoEnTabla(asignacion.id);
         asignacionForm.scrollIntoView({ behavior: "smooth", block: "start" });
         return;
     }
