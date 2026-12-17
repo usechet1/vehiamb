@@ -9329,3 +9329,182 @@ button.resumen-vehiculo {
         animation: none;
     }
 }
+
+
+/* ===========================================================================
+   Asignaciones en el celular: botones a la vista y comodos de tocar.
+   - La tabla del reporte pasa a tarjetas (antes Editar/Eliminar quedaban
+     fuera de la pantalla, a la derecha, igual que ruta/telefono/placa).
+   - Borrador: Editar y quitar en una fila debajo de los datos.
+   - Formulario en edicion: Cancelar y Guardar lado a lado.
+   =========================================================================== */
+@media (max-width: 620px) {
+    #asignacionesTable thead {
+        display: none;
+    }
+
+    #asignacionesTable,
+    #asignacionesTable tbody {
+        display: block;
+        width: 100%;
+    }
+
+    #asignacionesTable tr[data-id] {
+        display: grid;
+        grid-template-columns: 26px minmax(0, 1fr);
+        column-gap: 10px;
+        row-gap: 3px;
+        padding: 12px 6px;
+        border-bottom: 1px solid var(--color-border);
+    }
+
+    #asignacionesTable td {
+        display: block;
+        grid-column: 2;
+        padding: 0;
+        border: 0;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        font-size: 0.85rem;
+        color: var(--color-ink-soft);
+    }
+
+    #asignacionesTable td.asig-td-num {
+        grid-column: 1;
+        grid-row: 1 / span 6;
+        display: grid;
+        place-items: center;
+        align-self: start;
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        background: var(--color-surface-2);
+        border: 1px solid var(--color-border);
+        font-size: 0.78rem;
+        font-weight: 700;
+    }
+
+    #asignacionesTable td.asig-td-nombre {
+        order: 1;
+        color: var(--color-ink);
+        font-size: 0.92rem;
+        font-weight: 700;
+    }
+
+    #asignacionesTable td.asig-td-placa {
+        order: 2;
+        justify-self: start;
+        padding: 1px 8px;
+        border-radius: 4px;
+        background: #f6c700;
+        color: #111;
+        font-size: 0.78rem;
+        font-weight: 800;
+        letter-spacing: 0.03em;
+    }
+
+    #asignacionesTable td.asig-td-ruta {
+        order: 3;
+    }
+
+    #asignacionesTable td.asig-td-ruta::before {
+        content: "Ruta: ";
+        color: var(--color-muted);
+    }
+
+    #asignacionesTable td.asig-td-tel {
+        order: 4;
+    }
+
+    #asignacionesTable td.asig-td-tel::before {
+        content: "Tel: ";
+        color: var(--color-muted);
+    }
+
+    #asignacionesTable td.asig-td-obs {
+        order: 5;
+        color: var(--color-muted);
+        font-style: italic;
+    }
+
+    #asignacionesTable td.asig-td-obs.is-vacio {
+        display: none;
+    }
+
+    #asignacionesTable td.asig-td-acciones {
+        order: 6;
+        display: flex;
+        gap: 8px;
+        margin-top: 8px;
+    }
+
+    #asignacionesTable td.asig-td-acciones .btn-secondary {
+        flex: 1;
+        min-height: 42px;
+        margin: 0;
+    }
+
+    #asignacionesTable tr.is-editando {
+        background: var(--color-warning-bg);
+        box-shadow: inset 4px 0 0 var(--color-warning);
+    }
+
+    #asignacionesTable tr.is-editando td,
+    #asignacionesTable tr.is-editando td:first-child {
+        background: transparent;
+        box-shadow: none;
+    }
+
+    #asignacionesTable tr.is-editando td.asig-td-num {
+        background: var(--color-surface);
+    }
+
+    #asignacionesTable tr.is-editando td.asig-td-placa {
+        background: #f6c700;
+    }
+
+    /* Borrador: datos arriba, botones abajo en una sola fila. */
+    .asig-borrador-fila {
+        flex-wrap: wrap;
+        align-items: flex-start;
+    }
+
+    .asig-borrador-info {
+        flex: 1 1 calc(100% - 32px);
+    }
+
+    .asig-borrador-acciones {
+        flex-direction: row;
+        width: 100%;
+        padding-left: 32px;
+    }
+
+    .asig-borrador-acciones .btn-secondary[data-borrador-editar] {
+        flex: 1;
+        min-height: 40px;
+    }
+
+    .asig-borrador-acciones .asig-borrador-quitar {
+        width: 48px;
+        min-height: 40px;
+    }
+
+    .asig-borrador-pie .btn-secondary,
+    .asig-borrador-pie .btn-primary {
+        min-height: 46px;
+        white-space: nowrap;
+    }
+
+    /* Formulario en edicion: Cancelar (angosto) + Guardar (ancho) en fila. */
+    .filter-actions.asignacion-form-acciones {
+        flex-direction: row;
+        align-items: stretch;
+    }
+
+    .asignacion-form-acciones #asignacionCancelEditButton {
+        flex: 0 0 auto;
+        width: auto;
+        min-height: 46px;
+        margin: 0;
+    }
+}

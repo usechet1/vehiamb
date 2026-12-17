@@ -513,13 +513,13 @@ function renderRow(item, indice) {
     const editando = String(item.id) === String(asignacionId.value || "");
     return `
         <tr data-id="${item.id}"${editando ? ' class="is-editando"' : ""}>
-            <td>${indice + 1}</td>
-            <td>${escapeHtml(item.conductor_nombre_reporte || item.conductor_nombre || "Sin conductor")}</td>
-            <td>${escapeHtml(item.ruta_nombre || "--")}</td>
-            <td>${escapeHtml(item.telefono || "--")}</td>
-            <td>${escapeHtml(item.vehiculo_placa || "Sin vehículo")}</td>
-            <td>${escapeHtml(item.observaciones || "--")}</td>
-            ${puedeGestionarAsignaciones() ? `<td>
+            <td class="asig-td-num">${indice + 1}</td>
+            <td class="asig-td-nombre">${escapeHtml(item.conductor_nombre_reporte || item.conductor_nombre || "Sin conductor")}</td>
+            <td class="asig-td-ruta">${escapeHtml(item.ruta_nombre || "--")}</td>
+            <td class="asig-td-tel">${escapeHtml(item.telefono || "--")}</td>
+            <td class="asig-td-placa">${escapeHtml(item.vehiculo_placa || "Sin vehículo")}</td>
+            <td class="asig-td-obs${item.observaciones ? "" : " is-vacio"}">${escapeHtml(item.observaciones || "--")}</td>
+            ${puedeGestionarAsignaciones() ? `<td class="asig-td-acciones">
                 <button type="button" class="btn-secondary" data-editar-asignacion="${item.id}">${editando ? "Editando..." : "Editar"}</button>
                 <button type="button" class="btn-secondary" data-eliminar-asignacion="${item.id}">Eliminar</button>
             </td>` : ""}
@@ -759,7 +759,7 @@ function renderBorrador() {
             </ol>` : '<p class="asig-borrador-texto">No quedan asignaciones en el borrador.</p>'}
             <div class="asig-borrador-pie">
                 <button type="button" class="btn-secondary" data-borrador-descartar>Descartar</button>
-                <button type="button" class="btn-primary" data-borrador-guardar${total ? "" : " disabled"}>Guardar ${total} ${total === 1 ? "asignación" : "asignaciones"}</button>
+                <button type="button" class="btn-primary" data-borrador-guardar${total ? "" : " disabled"}>Guardar ${total}<span class="asig-solo-escritorio"> ${total === 1 ? "asignación" : "asignaciones"}</span></button>
             </div>
         </div>
     `;
