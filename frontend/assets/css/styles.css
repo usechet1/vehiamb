@@ -9223,3 +9223,17 @@ button.resumen-vehiculo {
         flex-direction: column;
     }
 }
+
+
+/* Asignaciones: Conductor y Telefono en la misma fila (el telefono se llena
+   solo al elegir el conductor). */
+.asig-fila-doble {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(118px, 1fr);
+    gap: 12px;
+    align-items: start;
+}
+
+.asig-fila-doble .form-group {
+    min-width: 0;
+}
