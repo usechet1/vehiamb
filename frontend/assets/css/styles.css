@@ -1590,6 +1590,15 @@ input[type="month"] {
    de al lado. Sin la apariencia nativa respeta el ancho del contenedor
    (al tocarlo sigue abriendo el selector de fecha de iOS). */
 @supports (-webkit-touch-callout: none) {
+    /* Safari iOS hace zoom automatico al tocar un campo con letra de menos
+       de 16px y la pagina queda ampliada y descuadrada. Con 16px no lo hace
+       (y se sigue pudiendo hacer zoom con los dedos). */
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    select,
+    textarea {
+        font-size: 16px !important;
+    }
+
     input[type="date"],
     input[type="datetime-local"],
     input[type="time"],
