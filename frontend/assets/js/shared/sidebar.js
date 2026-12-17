@@ -43,13 +43,16 @@ function formatSidebarName(nombreCompleto) {
     return palabras.slice(0, 2).map(capitalizar).join(" ");
 }
 
+// "Jueves, 17 de diciembre de 2026": en espanol solo va en mayuscula la
+// primera letra (antes el CSS capitalizaba cada palabra: "De Diciembre De").
 function formatearFechaHoy() {
-    return new Date().toLocaleDateString("es-CO", {
+    const texto = new Date().toLocaleDateString("es-CO", {
         weekday: "long",
         year: "numeric",
         month: "long",
         day: "numeric"
     });
+    return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
 
 // Coloca (o actualiza) el nombre de la empresa justo debajo de un elemento de

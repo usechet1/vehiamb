@@ -17,68 +17,206 @@ const asignacionesFiltroFecha = document.getElementById("asignacionesFiltroFecha
 const asignacionesTableBody = document.getElementById("asignacionesTableBody");
 const asignacionesExportarImagenButton = document.getElementById("asignacionesExportarImagenButton");
 const asignacionesExportarExcelButton = document.getElementById("asignacionesExportarExcelButton");
+const asignacionesExportarTrigger = document.getElementById("asignacionesExportarTrigger");
+const asignacionesExportarPopover = document.getElementById("asignacionesExportarPopover");
+const asignacionesResumen = document.getElementById("asignacionesResumen");
+const asignacionesVacio = document.getElementById("asignacionesVacio");
+const asignacionesTablaScroll = asignacionesTableBody.closest(".table-scroll");
 
 const loader = document.getElementById("loader");
 const mensaje = document.getElementById("mensaje");
 
 let conductoresCatalogo = [];
+let vehiculosRuta = [];
 let asignacionesActuales = [];
 let departamentosCatalogo = [];
+let municipiosIndice = [];
+let catalogosCargados = false;
 
 // Cada fila = un destino ({ departamento, municipio }) en el orden del
-// recorrido. Se arman con los mismos selects en cascada que usaba antes el
-// conductor para elegir su destino (ver frontend/assets/js/shared/ubicaciones.js).
+// recorrido. En vez de dos selects en cascada (departamento y luego
+// municipio, entre mas de 1.100), un solo campo: se escribe "medel" y se
+// elige "Medellin · Antioquia" de la lista. La busqueda ignora tildes y
+// mayusculas, y acepta tambien el departamento ("san jose guaviare").
+const MAX_OPCIONES_MUNICIPIO = 40;
+
+function normalizarTexto(valor) {
+    return String(valor || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .trim();
+}
+
+function construirIndiceMunicipios() {
+    municipiosIndice = [];
+    for (const { departamento, ciudades } of departamentosCatalogo) {
+        for (const municipio of ciudades || []) {
+            municipiosIndice.push({
+                departamento,
+                municipio,
+                claveMunicipio: normalizarTexto(municipio),
+                clave: normalizarTexto(`${municipio} ${departamento}`)
+            });
+        }
+    }
+}
+
+function buscarMunicipios(texto) {
+    const consulta = normalizarTexto(texto);
+    if (!consulta) return [];
+
+    const palabras = consulta.split(/\s+/).filter(Boolean);
+    return municipiosIndice
+        .filter((item) => palabras.every((palabra) => item.clave.includes(palabra)))
+        .sort((a, b) => {
+            const aEmpieza = a.claveMunicipio.startsWith(consulta) ? 0 : 1;
+            const bEmpieza = b.claveMunicipio.startsWith(consulta) ? 0 : 1;
+            return aEmpieza - bEmpieza || a.municipio.localeCompare(b.municipio, "es");
+        })
+        .slice(0, MAX_OPCIONES_MUNICIPIO);
+}
+
+function textoDestino(destino) {
+    return `${destino.municipio} · ${destino.departamento}`;
+}
+
 function crearFilaDestino(valores = {}) {
     const fila = document.createElement("div");
     fila.className = "asignacion-destino-fila";
+    const idLista = `asigDestinoLista${Date.now()}${Math.random().toString(36).slice(2, 7)}`;
     fila.innerHTML = `
-        <div class="form-group">
-            <label>Departamento</label>
-            <select class="asignacion-destino-departamento">
-                <option value="">Selecciona...</option>
-            </select>
-        </div>
-        <div class="form-group">
-            <label>Municipio</label>
-            <select class="asignacion-destino-municipio" disabled>
-                <option value="">Selecciona primero un departamento...</option>
-            </select>
+        <span class="asig-destino-num" aria-hidden="true"></span>
+        <div class="asig-destino-buscador">
+            <input type="text" class="asignacion-destino-input" placeholder="Escribe un municipio..." autocomplete="off"
+                role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${idLista}" aria-label="Destino">
+            <ul class="asig-destino-opciones hidden" id="${idLista}" role="listbox"></ul>
         </div>
         <button type="button" class="btn-secondary asignacion-destino-quitar" aria-label="Quitar destino" title="Quitar destino">✕</button>
     `;
 
-    const departamentoSelect = fila.querySelector(".asignacion-destino-departamento");
-    const municipioSelect = fila.querySelector(".asignacion-destino-municipio");
+    const input = fila.querySelector(".asignacion-destino-input");
+    const lista = fila.querySelector(".asig-destino-opciones");
+    let opciones = [];
+    let activa = -1;
 
-    for (const { departamento } of departamentosCatalogo) {
-        departamentoSelect.appendChild(new Option(departamento, departamento));
+    function seleccionar(destino) {
+        fila.dataset.departamento = destino.departamento;
+        fila.dataset.municipio = destino.municipio;
+        input.value = textoDestino(destino);
+        input.classList.remove("is-invalido");
+        cerrarLista();
     }
 
-    departamentoSelect.addEventListener("change", () => {
-        const seleccionado = departamentosCatalogo.find((item) => item.departamento === departamentoSelect.value);
+    function limpiarSeleccion() {
+        delete fila.dataset.departamento;
+        delete fila.dataset.municipio;
+    }
 
-        municipioSelect.innerHTML = "";
-        if (!seleccionado) {
-            municipioSelect.disabled = true;
-            municipioSelect.appendChild(new Option("Selecciona primero un departamento...", ""));
-        } else {
-            municipioSelect.disabled = false;
-            municipioSelect.appendChild(new Option("Selecciona un municipio...", ""));
-            for (const ciudad of seleccionado.ciudades) {
-                municipioSelect.appendChild(new Option(ciudad, ciudad));
+    function cerrarLista() {
+        lista.classList.add("hidden");
+        input.setAttribute("aria-expanded", "false");
+        input.removeAttribute("aria-activedescendant");
+        activa = -1;
+    }
+
+    function marcarActiva(indice) {
+        activa = indice;
+        [...lista.children].forEach((li, i) => {
+            const esActiva = i === activa;
+            li.classList.toggle("is-activa", esActiva);
+            li.setAttribute("aria-selected", String(esActiva));
+            if (esActiva) {
+                input.setAttribute("aria-activedescendant", li.id);
+                li.scrollIntoView({ block: "nearest" });
             }
+        });
+    }
+
+    function pintarLista() {
+        opciones = buscarMunicipios(input.value);
+        if (!input.value.trim()) {
+            cerrarLista();
+            return;
+        }
+
+        lista.innerHTML = opciones.length
+            ? opciones.map((item, i) => `
+                <li id="${idLista}-${i}" role="option" aria-selected="false" data-indice="${i}">
+                    <strong>${escapeHtml(item.municipio)}</strong>
+                    <span>${escapeHtml(item.departamento)}</span>
+                </li>
+            `).join("")
+            : '<li class="asig-destino-sin-resultados" aria-disabled="true">Sin resultados</li>';
+
+        lista.classList.remove("hidden");
+        input.setAttribute("aria-expanded", "true");
+        marcarActiva(opciones.length ? 0 : -1);
+    }
+
+    input.addEventListener("input", () => {
+        limpiarSeleccion();
+        input.classList.remove("is-invalido");
+        pintarLista();
+    });
+
+    input.addEventListener("focus", () => {
+        if (!fila.dataset.municipio && input.value.trim()) pintarLista();
+    });
+
+    input.addEventListener("keydown", (event) => {
+        const abierta = !lista.classList.contains("hidden");
+
+        if (event.key === "ArrowDown") {
+            event.preventDefault();
+            if (!abierta) pintarLista();
+            else if (opciones.length) marcarActiva((activa + 1) % opciones.length);
+        } else if (event.key === "ArrowUp") {
+            event.preventDefault();
+            if (abierta && opciones.length) marcarActiva((activa - 1 + opciones.length) % opciones.length);
+        } else if (event.key === "Enter") {
+            // Enter elige de la lista; nunca envia el formulario a medias.
+            if (abierta) {
+                event.preventDefault();
+                if (opciones[activa]) seleccionar(opciones[activa]);
+            }
+        } else if (event.key === "Escape" && abierta) {
+            event.preventDefault();
+            cerrarLista();
         }
     });
 
+    // mousedown (no click): se dispara antes del blur del input, que si no
+    // cerraria la lista antes de registrar la eleccion.
+    lista.addEventListener("mousedown", (event) => {
+        const li = event.target.closest("li[data-indice]");
+        if (!li) return;
+        event.preventDefault();
+        seleccionar(opciones[Number(li.dataset.indice)]);
+    });
+
+    input.addEventListener("blur", () => {
+        cerrarLista();
+        if (fila.dataset.municipio || !input.value.trim()) return;
+
+        // Si lo escrito coincide exacto con un solo municipio, se toma ese
+        // sin obligar a abrir la lista; si no, queda marcado para corregir.
+        const exactos = municipiosIndice.filter((item) => item.claveMunicipio === normalizarTexto(input.value));
+        if (exactos.length === 1) seleccionar(exactos[0]);
+        else input.classList.add("is-invalido");
+    });
+
     fila.querySelector(".asignacion-destino-quitar").addEventListener("click", () => {
-        if (asignacionDestinos.children.length <= 1) return;
+        if (asignacionDestinos.children.length <= 1) {
+            limpiarSeleccion();
+            input.value = "";
+            return;
+        }
         fila.remove();
     });
 
-    if (valores.departamento) {
-        departamentoSelect.value = valores.departamento;
-        departamentoSelect.dispatchEvent(new Event("change"));
-        if (valores.municipio) municipioSelect.value = valores.municipio;
+    if (valores.departamento && valores.municipio) {
+        seleccionar({ departamento: valores.departamento, municipio: valores.municipio });
     }
 
     return fila;
@@ -98,8 +236,8 @@ function resetDestinos() {
 
 function obtenerDestinosSeleccionados() {
     return [...asignacionDestinos.querySelectorAll(".asignacion-destino-fila")].map((fila) => ({
-        departamento: fila.querySelector(".asignacion-destino-departamento").value,
-        municipio: fila.querySelector(".asignacion-destino-municipio").value
+        departamento: fila.dataset.departamento || "",
+        municipio: fila.dataset.municipio || ""
     }));
 }
 
@@ -114,6 +252,7 @@ asignacionAgregarDestinoButton.addEventListener("click", () => {
     // resaltada para siempre.
     setTimeout(() => fila.classList.remove("es-nueva"), 1300);
     fila.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    fila.querySelector(".asignacion-destino-input")?.focus();
 });
 
 function escapeHtml(value) {
@@ -136,7 +275,7 @@ function hoyISO() {
 // sacarlo del selector (lo que lo hacia parecer que no existiera, incluso
 // para un conductor sin ninguna otra ruta asignada), se deja visible y
 // deshabilitado con su motivo, igual que ya se hacia con el bloqueo puntual
-// por fecha (ver actualizarVehiculosBloqueados).
+// por fecha (ver actualizarDisponibilidad).
 const ESTADOS_VEHICULO_LABEL = {
     reparacion: "En reparación",
     fuera_servicio: "Fuera de servicio",
@@ -161,57 +300,116 @@ async function cargarCatalogos() {
     const vehiculos = (vehiculosCatalogo || []).filter((v) => v.tipo_vehiculo !== "Montacargas");
 
     conductoresCatalogo = conductores || [];
+    vehiculosRuta = vehiculos;
     departamentosCatalogo = departamentos || [];
+    construirIndiceMunicipios();
+    catalogosCargados = true;
 
+    // data-base guarda el texto "limpio" de cada opcion: actualizarDisponibilidad
+    // le agrega/quita los avisos de la fecha elegida sin ir acumulandolos.
     asignacionConductor.innerHTML = '<option value="">Selecciona...</option>' + conductoresCatalogo
-        .map((c) => `<option value="${c.id}">${escapeHtml(`${c.apellidos || ""} ${c.nombres || ""}`.trim())}</option>`)
+        .map((c) => {
+            const nombre = escapeHtml(nombreConductor(c));
+            return `<option value="${c.id}" data-base="${nombre}">${nombre}</option>`;
+        })
         .join("");
 
     asignacionVehiculo.innerHTML = '<option value="">Selecciona...</option>' + vehiculos
         .map((v) => {
             const disponible = v.estado === "activo";
             const texto = disponible ? v.placa : `${v.placa} (${ESTADOS_VEHICULO_LABEL[v.estado] || "No disponible"})`;
-            return `<option value="${v.id}" data-estado="${escapeHtml(v.estado || "")}"${disponible ? "" : " disabled"}>${escapeHtml(texto)}</option>`;
+            return `<option value="${v.id}" data-estado="${escapeHtml(v.estado || "")}" data-base="${escapeHtml(texto)}"${disponible ? "" : " disabled"}>${escapeHtml(texto)}</option>`;
         })
         .join("");
 }
 
-// Vehiculos con un mantenimiento programado (y todavia pendiente) para la
-// fecha elegida quedan deshabilitados en el selector, marcados "(no
-// disponible)" -- asi se ve de una vez al elegir la fecha, sin llenar todo
-// el formulario para que recien ahi el guardado lo rechace (la validacion
-// real sigue estando en el backend, ver asignaciones.service.js
-// validarYResolverPayload -- esto es solo para no hacer perder el tiempo).
-async function actualizarVehiculosBloqueados() {
-    const fecha = asignacionFecha.value;
+function nombreConductor(conductor) {
+    return `${conductor.apellidos || ""} ${conductor.nombres || ""}`.trim();
+}
 
-    // Solo se resetean los vehiculos "activo" -- uno en reparacion/fuera de
-    // servicio/dado de baja (marcado ya deshabilitado en cargarCatalogos)
-    // debe seguir deshabilitado sin importar la fecha elegida.
+// Al elegir la fecha, los selectores muestran de una vez lo que el guardado
+// rechazaria o lo que conviene saber, sin llenar todo el formulario primero
+// (la validacion real sigue en el backend, ver asignaciones.service.js
+// validarYResolverPayload):
+// - Conductor que ya tiene ruta ese dia: deshabilitado, "ya asignado (placa)"
+//   (el backend no permite dos rutas por conductor el mismo dia).
+// - Vehiculo con mantenimiento programado y pendiente ese dia: deshabilitado,
+//   "(no disponible)".
+// - Vehiculo ya usado por otro conductor ese dia: solo se avisa
+//   "asignado a ..." -- el backend si lo permite (p. ej. dos conductores en
+//   el mismo camion), asi que no se bloquea.
+// La asignacion que se esta editando no cuenta contra si misma.
+const asignacionesPorFechaCache = new Map();
+
+async function asignacionesDeFecha(fecha) {
+    if (fecha === asignacionesFiltroFecha.value) return asignacionesActuales;
+    if (!asignacionesPorFechaCache.has(fecha)) {
+        asignacionesPorFechaCache.set(fecha, window.VehiAmb.api.getAsignacionesPorFecha(fecha).catch(() => []));
+    }
+    return asignacionesPorFechaCache.get(fecha);
+}
+
+async function vehiculosBloqueadosEn(fecha) {
+    try {
+        const { vehiculoIds } = await window.VehiAmb.api.getVehiculosBloqueadosEnFecha(fecha);
+        return new Set((vehiculoIds || []).map(String));
+    } catch (error) {
+        console.error(error);
+        return new Set();
+    }
+}
+
+let disponibilidadPeticion = 0;
+
+async function actualizarDisponibilidad() {
+    if (!catalogosCargados) return;
+
+    const fecha = asignacionFecha.value;
+    const peticion = ++disponibilidadPeticion;
+
+    const [bloqueados, asignaciones] = fecha
+        ? await Promise.all([vehiculosBloqueadosEn(fecha), asignacionesDeFecha(fecha)])
+        : [new Set(), []];
+
+    // Si mientras tanto se eligio otra fecha, esta respuesta ya no aplica.
+    if (peticion !== disponibilidadPeticion) return;
+
+    const editandoId = String(asignacionId.value || "");
+    const otras = asignaciones.filter((item) => String(item.id) !== editandoId);
+    const conductorOcupado = new Map(otras.map((item) => [String(item.conductor_id), item]));
+    const vehiculoOcupado = new Map(otras.map((item) => [String(item.vehiculo_id), item]));
+
+    Array.from(asignacionConductor.options).forEach((option) => {
+        if (!option.value) return;
+        const ocupado = conductorOcupado.get(option.value);
+        option.textContent = ocupado
+            ? `${option.dataset.base} — ya asignado (${ocupado.vehiculo_placa || "sin placa"})`
+            : option.dataset.base;
+        option.disabled = Boolean(ocupado);
+    });
+
     Array.from(asignacionVehiculo.options).forEach((option) => {
-        if (option.dataset.estado !== "activo") return;
-        if (option.dataset.label) option.textContent = option.dataset.label;
+        // Uno en reparacion/fuera de servicio/dado de baja (marcado ya en
+        // cargarCatalogos) sigue deshabilitado sin importar la fecha.
+        if (!option.value || option.dataset.estado !== "activo") return;
+
+        if (bloqueados.has(option.value)) {
+            option.textContent = `${option.dataset.base} (no disponible: mantenimiento)`;
+            option.disabled = true;
+            return;
+        }
+
+        const ocupado = vehiculoOcupado.get(option.value);
+        option.textContent = ocupado
+            ? `${option.dataset.base} — asignado a ${ocupado.conductor_nombre_reporte || ocupado.conductor_nombre || "otro conductor"}`
+            : option.dataset.base;
         option.disabled = false;
     });
 
-    if (!fecha) return;
-
-    let vehiculoIds = [];
-    try {
-        ({ vehiculoIds } = await window.VehiAmb.api.getVehiculosBloqueadosEnFecha(fecha));
-    } catch (error) {
-        console.error(error);
-        return;
-    }
-
-    const bloqueados = new Set(vehiculoIds.map(String));
-
-    Array.from(asignacionVehiculo.options).forEach((option) => {
-        if (!option.value || option.dataset.estado !== "activo" || !bloqueados.has(option.value)) return;
-        option.dataset.label = option.textContent;
-        option.textContent = `${option.textContent} (no disponible)`;
-        option.disabled = true;
-    });
+    // Si lo que estaba elegido quedo deshabilitado (p. ej. se cambio la fecha
+    // y ese conductor ya tiene ruta ese dia), se limpia la eleccion.
+    if (asignacionConductor.selectedOptions[0]?.disabled) asignacionConductor.value = "";
+    if (asignacionVehiculo.selectedOptions[0]?.disabled) asignacionVehiculo.value = "";
 }
 
 // Al elegir un conductor se rellena el telefono con el que ya tiene
@@ -231,10 +429,10 @@ function resetForm() {
     asignacionSubmitButton.textContent = "Guardar asignación";
     asignacionCancelEditButton.classList.add("hidden");
     resetDestinos();
-    actualizarVehiculosBloqueados();
+    actualizarDisponibilidad();
 }
 
-asignacionFecha.addEventListener("change", actualizarVehiculosBloqueados);
+asignacionFecha.addEventListener("change", actualizarDisponibilidad);
 
 // Editar/Eliminar piden el mismo permiso que crear (asignaciones.create, ver
 // asignaciones.routes.js): sin el, no se pintan ni los botones ni su columna.
@@ -259,21 +457,219 @@ function renderRow(item, indice) {
     `;
 }
 
-async function cargarAsignaciones() {
-    try {
-        asignacionesTableBody.innerHTML = '<tr><td colspan="7" class="dash-empty">Cargando...</td></tr>';
-        asignacionesActuales = await window.VehiAmb.api.getAsignacionesPorFecha(asignacionesFiltroFecha.value);
+// El estado vacio va fuera de la tabla (no en una fila): la tabla es mas ancha
+// que la tarjeta en el celular y el mensaje quedaba cortado a la derecha.
+function mostrarVacio(mostrar) {
+    asignacionesTablaScroll.classList.toggle("hidden", mostrar);
+    asignacionesVacio.classList.toggle("hidden", !mostrar);
+    asignacionesVacio.innerHTML = mostrar ? renderVacio() : "";
+}
 
-        asignacionesTableBody.innerHTML = asignacionesActuales.length
-            ? asignacionesActuales.map(renderRow).join("")
-            : '<tr><td colspan="7" class="dash-empty">Sin asignaciones para esta fecha</td></tr>';
+function renderVacio() {
+    if (!puedeGestionarAsignaciones()) {
+        return '<div class="asig-vacio"><p class="asig-vacio-titulo">Sin asignaciones para esta fecha</p></div>';
+    }
+
+    return `
+            <div class="asig-vacio">
+                <p class="asig-vacio-titulo">Sin asignaciones para esta fecha</p>
+                <p class="asig-vacio-texto">Si las rutas se parecen a las del último día con asignaciones, cópialas y ajusta solo lo que cambie.</p>
+                <button type="button" class="btn-secondary" data-copiar-dia-anterior>
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                    Copiar del día anterior
+                </button>
+            </div>
+    `;
+}
+
+async function cargarAsignaciones() {
+    const fecha = asignacionesFiltroFecha.value;
+    try {
+        mostrarVacio(false);
+        asignacionesTableBody.innerHTML = '<tr><td colspan="7" class="dash-empty">Cargando...</td></tr>';
+        asignacionesActuales = await window.VehiAmb.api.getAsignacionesPorFecha(fecha);
+        asignacionesPorFechaCache.delete(fecha);
+
+        asignacionesTableBody.innerHTML = asignacionesActuales.map(renderRow).join("");
+        mostrarVacio(!asignacionesActuales.length);
     } catch (error) {
+        mostrarVacio(false);
         asignacionesActuales = [];
         asignacionesTableBody.innerHTML = '<tr><td colspan="7" class="dash-empty">No fue posible cargar las asignaciones</td></tr>';
+    }
+
+    actualizarBotonExportar();
+    await renderResumen(fecha);
+    if (asignacionFecha.value === fecha) await actualizarDisponibilidad();
+}
+
+// Resumen arriba de la tabla: cuantas asignaciones hay y, para quien gestiona
+// (tiene los catalogos cargados), quien falta por asignar ese dia.
+async function renderResumen(fecha) {
+    const total = asignacionesActuales.length;
+
+    if (!catalogosCargados) {
+        asignacionesResumen.innerHTML = total
+            ? `<div class="mnt-kpi-strip asig-resumen-strip asig-resumen-strip--1"><div class="mnt-kpi"><span class="mnt-kpi-label">Asignaciones</span><span class="mnt-kpi-value">${total}</span></div></div>`
+            : "";
+        return;
+    }
+
+    const bloqueados = await vehiculosBloqueadosEn(fecha);
+    if (fecha !== asignacionesFiltroFecha.value) return;
+
+    const conductoresAsignados = new Set(asignacionesActuales.map((item) => String(item.conductor_id)));
+    const vehiculosAsignados = new Set(asignacionesActuales.map((item) => String(item.vehiculo_id)));
+
+    const sinRuta = conductoresCatalogo.filter((c) => !conductoresAsignados.has(String(c.id)));
+    const libres = vehiculosRuta.filter((v) => v.estado === "activo"
+        && !vehiculosAsignados.has(String(v.id))
+        && !bloqueados.has(String(v.id)));
+
+    const lista = (items, texto) => items.length
+        ? `${items.slice(0, 25).map(texto).join("\n")}${items.length > 25 ? `\n... y ${items.length - 25} más` : ""}`
+        : "";
+
+    asignacionesResumen.innerHTML = `
+        <div class="mnt-kpi-strip asig-resumen-strip">
+            <div class="mnt-kpi">
+                <span class="mnt-kpi-label">Asignados</span>
+                <span class="mnt-kpi-value">${total}</span>
+            </div>
+            <div class="mnt-kpi" title="${escapeHtml(lista(sinRuta, nombreConductor))}">
+                <span class="mnt-kpi-label"><span class="asig-solo-escritorio">Conductores </span>sin ruta</span>
+                <span class="mnt-kpi-value${sinRuta.length && total ? " mnt-kpi-value--warning" : ""}">${sinRuta.length}</span>
+            </div>
+            <div class="mnt-kpi" title="${escapeHtml(lista(libres, (v) => v.placa))}">
+                <span class="mnt-kpi-label">Vehículos libres</span>
+                <span class="mnt-kpi-value">${libres.length}</span>
+            </div>
+        </div>
+    `;
+}
+
+function actualizarBotonExportar() {
+    const hayDatos = asignacionesActuales.length > 0;
+    asignacionesExportarTrigger.disabled = !hayDatos;
+    asignacionesExportarTrigger.title = hayDatos ? "Exportar el reporte del día" : "No hay asignaciones para exportar";
+    if (!hayDatos) cerrarMenuExportar();
+}
+
+function cerrarMenuExportar() {
+    asignacionesExportarPopover.classList.add("hidden");
+    asignacionesExportarTrigger.setAttribute("aria-expanded", "false");
+}
+
+asignacionesExportarTrigger.addEventListener("click", (event) => {
+    event.stopPropagation();
+    const abrir = asignacionesExportarPopover.classList.contains("hidden");
+    asignacionesExportarPopover.classList.toggle("hidden", !abrir);
+    asignacionesExportarTrigger.setAttribute("aria-expanded", String(abrir));
+});
+
+document.addEventListener("click", (event) => {
+    if (!event.target.closest(".asig-export-wrap")) cerrarMenuExportar();
+});
+
+document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") cerrarMenuExportar();
+});
+
+// ---------------------------------------------------------------------------
+// Copiar del dia anterior: busca hacia atras (hasta 7 dias, p. ej. de lunes a
+// sabado/viernes) el ultimo dia con asignaciones y las crea para la fecha del
+// reporte -- mismo conductor, vehiculo, destinos y telefono; las
+// observaciones no, porque son novedades de ese dia. Cada una pasa por la
+// validacion normal del backend, asi que las que no apliquen hoy (vehiculo
+// en mantenimiento, conductor ya asignado...) se saltan y se informan.
+// ---------------------------------------------------------------------------
+const DIAS_HACIA_ATRAS = 7;
+
+function sumarDias(fechaISO, dias) {
+    const fecha = new Date(`${fechaISO}T12:00:00`);
+    fecha.setDate(fecha.getDate() + dias);
+    return fecha.toISOString().slice(0, 10);
+}
+
+function fechaLarga(fechaISO) {
+    return new Date(`${fechaISO}T12:00:00`).toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long" });
+}
+
+async function buscarUltimoDiaConAsignaciones(fecha) {
+    for (let i = 1; i <= DIAS_HACIA_ATRAS; i += 1) {
+        const dia = sumarDias(fecha, -i);
+        const items = await window.VehiAmb.api.getAsignacionesPorFecha(dia);
+        if (items.length) return { dia, items };
+    }
+    return null;
+}
+
+async function copiarDiaAnterior(boton) {
+    const fecha = asignacionesFiltroFecha.value;
+    if (!fecha) return;
+
+    boton.disabled = true;
+    try {
+        const origen = await buscarUltimoDiaConAsignaciones(fecha);
+        if (!origen) {
+            window.VehiAmb.ui.showMessage(mensaje, `No hay asignaciones en los ${DIAS_HACIA_ATRAS} días anteriores para copiar.`, "error");
+            return;
+        }
+
+        const confirmado = await window.VehiAmb.ui.confirm({
+            title: "Copiar asignaciones",
+            message: `Se copiarán ${origen.items.length} asignaciones del ${fechaLarga(origen.dia)} al ${fechaLarga(fecha)} (conductor, vehículo, destinos y teléfono; las observaciones no). Luego puedes editar o eliminar las que cambien.`,
+            confirmText: "Copiar"
+        });
+        if (!confirmado) return;
+
+        window.VehiAmb.ui.show(loader);
+        let copiadas = 0;
+        const omitidas = [];
+
+        for (const item of origen.items) {
+            const nombre = item.conductor_nombre_reporte || item.conductor_nombre || "Sin conductor";
+            if (!item.destinos?.length) {
+                omitidas.push(`${nombre}: no tiene destinos elegidos de la lista (ruta antigua en texto libre)`);
+                continue;
+            }
+
+            try {
+                await window.VehiAmb.api.crearAsignacion({
+                    fecha,
+                    conductor_id: item.conductor_id,
+                    vehiculo_id: item.vehiculo_id,
+                    destinos: item.destinos,
+                    telefono: item.telefono || "",
+                    observaciones: ""
+                });
+                copiadas += 1;
+            } catch (error) {
+                omitidas.push(`${nombre}: ${error.message || "no se pudo copiar"}`);
+            }
+        }
+
+        await cargarAsignaciones();
+
+        if (!omitidas.length) {
+            window.VehiAmb.ui.showMessage(mensaje, `Se copiaron ${copiadas} asignaciones. Revisa y ajusta las que cambien.`);
+        } else {
+            window.VehiAmb.ui.showMessage(
+                mensaje,
+                `Se copiaron ${copiadas} de ${origen.items.length}. No se copiaron: ${omitidas.join(" · ")}`,
+                "error"
+            );
+        }
+    } catch (error) {
+        window.VehiAmb.ui.showMessage(mensaje, error.message || "No se pudieron copiar las asignaciones", "error");
+    } finally {
+        window.VehiAmb.ui.hide(loader);
+        boton.disabled = false;
     }
 }
 
 asignacionesExportarImagenButton.addEventListener("click", async () => {
+    cerrarMenuExportar();
     asignacionesExportarImagenButton.disabled = true;
     try {
         await window.VehiAmb.asignacionesExport.exportReporteImagen({
@@ -288,6 +684,7 @@ asignacionesExportarImagenButton.addEventListener("click", async () => {
 });
 
 asignacionesExportarExcelButton.addEventListener("click", async () => {
+    cerrarMenuExportar();
     asignacionesExportarExcelButton.disabled = true;
     try {
         await window.VehiAmb.asignacionesExport.exportReporteExcel({
@@ -307,7 +704,7 @@ asignacionesFiltroFecha.addEventListener("change", () => {
     cargarAsignaciones();
     if (!asignacionId.value) {
         asignacionFecha.value = asignacionesFiltroFecha.value;
-        actualizarVehiculosBloqueados();
+        actualizarDisponibilidad();
     }
 });
 
@@ -318,7 +715,10 @@ asignacionForm.addEventListener("submit", async (event) => {
 
     const destinos = obtenerDestinosSeleccionados();
     if (!destinos.length || destinos.some((destino) => !destino.departamento || !destino.municipio)) {
-        window.VehiAmb.ui.showMessage(mensaje, "Selecciona departamento y municipio en cada destino", "error");
+        asignacionDestinos.querySelectorAll(".asignacion-destino-fila").forEach((fila) => {
+            if (!fila.dataset.municipio) fila.querySelector(".asignacion-destino-input")?.classList.add("is-invalido");
+        });
+        window.VehiAmb.ui.showMessage(mensaje, "Elige el municipio de la lista en cada destino", "error");
         return;
     }
 
@@ -344,7 +744,7 @@ asignacionForm.addEventListener("submit", async (event) => {
             window.VehiAmb.ui.showMessage(mensaje, "Asignación registrada correctamente");
         }
 
-        await cargarCatalogos();
+        asignacionesPorFechaCache.clear();
         resetForm();
         await cargarAsignaciones();
     } catch (error) {
@@ -353,6 +753,11 @@ asignacionForm.addEventListener("submit", async (event) => {
         window.VehiAmb.ui.hide(loader);
         asignacionSubmitButton.disabled = false;
     }
+});
+
+asignacionesVacio.addEventListener("click", (event) => {
+    const copiarButton = event.target.closest("[data-copiar-dia-anterior]");
+    if (copiarButton) copiarDiaAnterior(copiarButton);
 });
 
 asignacionesTableBody.addEventListener("click", async (event) => {
@@ -364,7 +769,7 @@ asignacionesTableBody.addEventListener("click", async (event) => {
 
         asignacionId.value = asignacion.id;
         asignacionFecha.value = asignacion.fecha ? String(asignacion.fecha).slice(0, 10) : hoyISO();
-        await actualizarVehiculosBloqueados();
+        await actualizarDisponibilidad();
         asignacionConductor.value = asignacion.conductor_id || "";
         asignacionVehiculo.value = asignacion.vehiculo_id || "";
         asignacionTelefono.value = asignacion.telefono || "";
@@ -404,6 +809,7 @@ asignacionesTableBody.addEventListener("click", async (event) => {
 
         try {
             await window.VehiAmb.api.eliminarAsignacion(eliminarButton.dataset.eliminarAsignacion);
+            asignacionesPorFechaCache.clear();
             window.VehiAmb.ui.showMessage(mensaje, "Asignación eliminada correctamente");
             await cargarAsignaciones();
         } catch (error) {
@@ -430,7 +836,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         try {
             await cargarCatalogos();
             resetDestinos();
-            await actualizarVehiculosBloqueados();
         } catch (error) {
             console.error("Error cargando catalogos de asignaciones:", error);
             window.VehiAmb.ui.showMessage(mensaje, `No se pudieron cargar los datos del formulario. ${error.message || ""}`.trim(), "error");

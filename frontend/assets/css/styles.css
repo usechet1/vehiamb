@@ -2879,7 +2879,6 @@ input[type="month"] {
 }
 
 .dash-fecha {
-    text-transform: capitalize;
 }
 
 .page-header-empresa {
@@ -4751,18 +4750,101 @@ input[type="month"] {
 .asignacion-destinos {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 6px;
     margin-bottom: 8px;
+    counter-reset: asig-destino;
 }
 
+/* Fila de destino: numero de parada + buscador de municipio + quitar. */
 .asignacion-destino-fila {
     display: grid;
-    grid-template-columns: 1fr 1fr auto;
-    gap: 10px;
-    align-items: end;
-    padding: 6px;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: center;
+    padding: 4px;
     border-radius: 8px;
     transition: background-color 0.15s ease;
+    counter-increment: asig-destino;
+}
+
+.asig-destino-num {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--color-surface-2);
+    border: 1px solid var(--color-border);
+    color: var(--color-ink-soft);
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+
+.asig-destino-num::before {
+    content: counter(asig-destino);
+}
+
+.asig-destino-buscador {
+    position: relative;
+    min-width: 0;
+}
+
+.asignacion-destino-input {
+    width: 100%;
+}
+
+.asignacion-destino-input.is-invalido {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px rgba(178, 31, 45, 0.12);
+}
+
+.asig-destino-opciones {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    z-index: 30;
+    max-height: 240px;
+    overflow-y: auto;
+    margin: 0;
+    padding: 4px;
+    list-style: none;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    box-shadow: var(--shadow);
+}
+
+.asig-destino-opciones li {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 0.88rem;
+}
+
+.asig-destino-opciones li strong {
+    color: var(--color-ink);
+    font-weight: 600;
+}
+
+.asig-destino-opciones li span {
+    color: var(--color-muted);
+    font-size: 0.78rem;
+    white-space: nowrap;
+}
+
+.asig-destino-opciones li.is-activa,
+.asig-destino-opciones li[data-indice]:hover {
+    background: rgba(178, 31, 45, 0.08);
+}
+
+.asig-destino-opciones li.asig-destino-sin-resultados {
+    color: var(--color-muted);
+    cursor: default;
 }
 
 .asignacion-destino-fila:hover {
@@ -4791,12 +4873,6 @@ input[type="month"] {
     min-width: 0;
     padding: 0 12px;
     min-height: 44px;
-}
-
-@media (max-width: 620px) {
-    .asignacion-destino-fila {
-        grid-template-columns: 1fr;
-    }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -7334,15 +7410,37 @@ button.record-link {
     display: none;
 }
 
+/* Chevron de plegar/desplegar: un circulito con flecha (antes un "▴" de
+   0.75rem que casi no se veia ni se entendia como boton). */
 .section-card-collapsible > summary.section-card-head h2::after {
-    content: "▾";
-    margin-left: 8px;
-    color: var(--color-muted);
-    font-size: 0.75rem;
+    content: "";
+    display: inline-block;
+    width: 22px;
+    height: 22px;
+    margin-left: 10px;
+    vertical-align: -3px;
+    border: 1px solid var(--color-border);
+    border-radius: 50%;
+    background:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23697386' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / 14px no-repeat,
+        var(--color-surface);
+    transition: transform 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
 }
 
 .section-card-collapsible[open] > summary.section-card-head h2::after {
-    content: "▴";
+    transform: rotate(180deg);
+}
+
+.section-card-collapsible > summary.section-card-head:hover h2::after,
+.section-card-collapsible > summary.section-card-head:focus-visible h2::after {
+    border-color: var(--color-primary);
+    background-color: rgba(178, 31, 45, 0.06);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .section-card-collapsible > summary.section-card-head h2::after {
+        transition: none;
+    }
 }
 
 #inspeccionHistorialList.records-list {
@@ -8828,5 +8926,159 @@ button.resumen-vehiculo {
 @media (prefers-reduced-motion: reduce) {
     .truck-loader-camion {
         animation-duration: 8s;
+    }
+}
+
+
+/* ===========================================================================
+   Asignacion de rutas
+   =========================================================================== */
+
+/* El reporte (lo que se consulta y exporta) gana ancho; en escritorio el
+   formulario queda fijo al bajar por un reporte largo. */
+.module-grid.asignaciones-grid {
+    grid-template-columns: minmax(340px, 0.8fr) minmax(0, 1.2fr);
+}
+
+@media (max-width: 900px) {
+    .module-grid.asignaciones-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* Solo cuando el formulario cabe completo en la pantalla (si no, quedaria
+   pegado arriba con el boton Guardar fuera de alcance). */
+@media (min-width: 1101px) and (min-height: 900px) {
+    .asignaciones-grid > .stack:first-child {
+        position: sticky;
+        top: 16px;
+    }
+}
+
+/* El buscador de municipios y el menu de exportar se despliegan por fuera
+   del borde de la tarjeta: sin recortarlos. */
+.asignaciones-grid .section-card {
+    overflow: visible;
+}
+
+.asignaciones-grid .section-card-head {
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+
+/* Boton Guardar: todo el ancho del formulario (con "Cancelar edicion" al
+   lado cuando se esta editando). */
+.asignacion-form-acciones {
+    justify-content: stretch;
+}
+
+.compact-form .asignacion-form-acciones .btn-primary {
+    flex: 1;
+    width: auto;
+    max-width: none;
+    margin: 0;
+}
+
+/* Barra del reporte: fecha + "Exportar ▾" en una linea. */
+.filter-form.asig-reporte-barra {
+    flex-direction: row;
+    align-items: flex-end;
+}
+
+.asig-reporte-barra .form-group {
+    flex: 1;
+    min-width: 0;
+}
+
+.asig-export-wrap {
+    position: relative;
+    flex-shrink: 0;
+}
+
+.asig-export-wrap .mnt-export-trigger {
+    min-height: 44px;
+}
+
+.asig-export-wrap .mnt-export-trigger:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.asig-export-wrap .doc-filter-popover {
+    left: auto;
+    right: 0;
+    min-width: 170px;
+}
+
+/* Resumen del dia arriba de la tabla. */
+.asig-resumen:not(:empty) {
+    margin: 14px 0;
+}
+
+.mnt-kpi-strip.asig-resumen-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.mnt-kpi-strip.asig-resumen-strip--1 {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.asig-resumen-strip .mnt-kpi[title]:not([title=""]) {
+    cursor: help;
+}
+
+/* Estado vacio con "Copiar del dia anterior". */
+.asig-vacio {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 22px 12px;
+    text-align: center;
+}
+
+.asig-vacio-titulo {
+    color: var(--color-ink);
+    font-weight: 700;
+}
+
+.asig-vacio p {
+    white-space: normal;
+}
+
+.asig-vacio-texto {
+    max-width: 380px;
+    color: var(--color-muted);
+    font-size: 0.85rem;
+}
+
+.asig-vacio .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 4px;
+}
+
+@media (max-width: 620px) {
+    .asig-solo-escritorio {
+        display: none;
+    }
+
+    .asig-export-wrap .mnt-export-trigger {
+        width: 44px;
+        min-height: 44px;
+        height: 44px;
+        padding: 0;
+    }
+
+    .asig-export-wrap .mnt-export-trigger svg.mnt-export-icono {
+        display: block;
+        flex-shrink: 0;
+        width: 22px;
+        height: 22px;
+    }
+
+    .asig-resumen-strip .mnt-kpi-label {
+        white-space: normal;
+        line-height: 1.2;
     }
 }

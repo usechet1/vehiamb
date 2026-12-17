@@ -21,7 +21,7 @@
                 </div>
             </div>
 
-            <div class="module-grid">
+            <div class="module-grid asignaciones-grid">
                 <div class="stack">
                     <section class="section-card">
                         <details class="section-card-collapsible" open>
@@ -57,7 +57,7 @@
                                     <div id="asignacionDestinos" class="asignacion-destinos"></div>
                                     <button type="button" id="asignacionAgregarDestinoButton" class="btn-secondary">+ Agregar destino</button>
                                     <p id="asignacionDestinosLegacyHint" class="field-help hidden"></p>
-                                    <span class="field-help">Selecciona uno o varios departamentos/municipios, en el orden del recorrido.</span>
+                                    <span class="field-help">Escribe el municipio y elígelo de la lista. Agrega uno por parada, en el orden del recorrido.</span>
                                 </div>
 
                                 <div class="form-group">
@@ -72,7 +72,7 @@
 
                                 <span class="field-help">* Campos obligatorios</span>
 
-                                <div class="filter-actions">
+                                <div class="filter-actions asignacion-form-acciones">
                                     <button type="button" id="asignacionCancelEditButton" class="btn-secondary hidden">Cancelar edición</button>
                                     <button type="submit" class="btn-primary" id="asignacionSubmitButton">Guardar asignación</button>
                                 </div>
@@ -90,16 +90,25 @@
                             <p>Asignaciones del día seleccionado.</p>
                         </summary>
                         <div class="section-card-body">
-                            <form id="asignacionesFilterForm" class="filter-form">
+                            <form id="asignacionesFilterForm" class="filter-form asig-reporte-barra">
                                 <div class="form-group">
-                                    <label>Fecha del reporte</label>
+                                    <label for="asignacionesFiltroFecha">Fecha del reporte</label>
                                     <input type="date" id="asignacionesFiltroFecha">
                                 </div>
-                                <div class="filter-actions">
-                                    <button type="button" class="btn-secondary btn-imagen" id="asignacionesExportarImagenButton">Exportar imagen</button>
-                                    <button type="button" class="btn-secondary btn-excel" id="asignacionesExportarExcelButton">Exportar Excel</button>
+                                <div class="asig-export-wrap">
+                                    <button type="button" class="btn-secondary mnt-export-trigger" id="asignacionesExportarTrigger" aria-haspopup="true" aria-expanded="false" disabled title="No hay asignaciones para exportar">
+                                        <svg class="mnt-export-icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+                                        <span class="mnt-export-texto">Exportar</span>
+                                        <svg class="mnt-export-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                                    </button>
+                                    <div class="doc-filter-popover hidden" id="asignacionesExportarPopover">
+                                        <button type="button" class="doc-filter-option" id="asignacionesExportarImagenButton">Imagen (PNG)</button>
+                                        <button type="button" class="doc-filter-option" id="asignacionesExportarExcelButton">Excel</button>
+                                    </div>
                                 </div>
                             </form>
+
+                            <div id="asignacionesResumen" class="asig-resumen"></div>
 
                             <div class="table-scroll">
                                 <table class="import-table" id="asignacionesTable">
@@ -119,6 +128,7 @@
                                     </tbody>
                                 </table>
                             </div>
+                            <div id="asignacionesVacio" class="hidden"></div>
                         </div>
                         </details>
                     </section>
