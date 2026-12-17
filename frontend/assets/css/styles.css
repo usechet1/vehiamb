@@ -1585,6 +1585,33 @@ input[type="month"] {
     box-sizing: border-box;
 }
 
+/* iPhone/iPad (Safari iOS): el campo de fecha nativo ignora max-width y
+   tiene un ancho propio, asi que se salia de la tarjeta o tapaba el boton
+   de al lado. Sin la apariencia nativa respeta el ancho del contenedor
+   (al tocarlo sigue abriendo el selector de fecha de iOS). */
+@supports (-webkit-touch-callout: none) {
+    input[type="date"],
+    input[type="datetime-local"],
+    input[type="time"],
+    input[type="month"] {
+        -webkit-appearance: none;
+        appearance: none;
+        display: block;
+        width: 100%;
+        min-height: 44px;
+        line-height: 1.2;
+        background-color: var(--color-surface);
+    }
+
+    input[type="date"]::-webkit-date-and-time-value,
+    input[type="datetime-local"]::-webkit-date-and-time-value,
+    input[type="time"]::-webkit-date-and-time-value,
+    input[type="month"]::-webkit-date-and-time-value {
+        text-align: left;
+        margin: 0;
+    }
+}
+
 .form-group label {
     color: var(--color-ink-soft);
     font-size: 0.83rem;
