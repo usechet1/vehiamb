@@ -21,6 +21,7 @@ const asignacionesExportarTrigger = document.getElementById("asignacionesExporta
 const asignacionesExportarPopover = document.getElementById("asignacionesExportarPopover");
 const asignacionesResumen = document.getElementById("asignacionesResumen");
 const asignacionesVacio = document.getElementById("asignacionesVacio");
+const asignacionesBorrador = document.getElementById("asignacionesBorrador");
 const asignacionesTablaScroll = asignacionesTableBody.closest(".table-scroll");
 
 const loader = document.getElementById("loader");
@@ -32,6 +33,13 @@ let asignacionesActuales = [];
 let departamentosCatalogo = [];
 let municipiosIndice = [];
 let catalogosCargados = false;
+
+// Borrador de "Copiar del dia anterior": las asignaciones copiadas NO se
+// guardan de una vez -- quedan aqui para revisarlas, editarlas o quitarlas,
+// y se guardan todas juntas con "Guardar". { fecha, origen, filas: [...] }
+let borrador = null;
+// Indice de la fila del borrador que se esta editando en el formulario.
+let editandoBorradorIndice = null;
 
 // Cada fila = un destino ({ departamento, municipio }) en el orden del
 // recorrido. En vez de dos selects en cascada (departamento y luego
@@ -376,15 +384,33 @@ async function actualizarDisponibilidad() {
 
     const editandoId = String(asignacionId.value || "");
     const otras = asignaciones.filter((item) => String(item.id) !== editandoId);
+
+    // Las demas filas del borrador de esa fecha tambien cuentan: si no, se
+    // podria dejar el mismo conductor dos veces en el borrador.
+    if (borrador && fecha === borrador.fecha) {
+        borrador.filas.forEach((fila, indice) => {
+            if (indice === editandoBorradorIndice) return;
+            otras.push({
+                conductor_id: fila.conductor_id,
+                vehiculo_id: fila.vehiculo_id,
+                vehiculo_placa: placaFilaBorrador(fila),
+                conductor_nombre_reporte: nombreFilaBorrador(fila),
+                enBorrador: true
+            });
+        });
+    }
+
     const conductorOcupado = new Map(otras.map((item) => [String(item.conductor_id), item]));
     const vehiculoOcupado = new Map(otras.map((item) => [String(item.vehiculo_id), item]));
 
     Array.from(asignacionConductor.options).forEach((option) => {
         if (!option.value) return;
         const ocupado = conductorOcupado.get(option.value);
-        option.textContent = ocupado
-            ? `${option.dataset.base} — ya asignado (${ocupado.vehiculo_placa || "sin placa"})`
-            : option.dataset.base;
+        option.textContent = !ocupado
+            ? option.dataset.base
+            : ocupado.enBorrador
+                ? `${option.dataset.base} — ya está en el borrador`
+                : `${option.dataset.base} — ya asignado (${ocupado.vehiculo_placa || "sin placa"})`;
         option.disabled = Boolean(ocupado);
     });
 
@@ -424,6 +450,10 @@ asignacionConductor.addEventListener("change", () => {
 function resetForm() {
     asignacionForm.reset();
     asignacionId.value = "";
+    const veniaDelBorrador = editandoBorradorIndice !== null;
+    editandoBorradorIndice = null;
+    asignacionFecha.disabled = false;
+    if (veniaDelBorrador) renderBorrador();
     asignacionFecha.value = asignacionesFiltroFecha.value || hoyISO();
     asignacionFormTitle.textContent = "Nueva asignación";
     asignacionSubmitButton.textContent = "Guardar asignación";
@@ -459,10 +489,21 @@ function renderRow(item, indice) {
 
 // El estado vacio va fuera de la tabla (no en una fila): la tabla es mas ancha
 // que la tarjeta en el celular y el mensaje quedaba cortado a la derecha.
-function mostrarVacio(mostrar) {
-    asignacionesTablaScroll.classList.toggle("hidden", mostrar);
-    asignacionesVacio.classList.toggle("hidden", !mostrar);
-    asignacionesVacio.innerHTML = mostrar ? renderVacio() : "";
+// Con un borrador pendiente no se muestra el "vacio" (el borrador ocupa ese
+// lugar) y la tabla solo aparece si ya hay asignaciones guardadas.
+function actualizarZonaTabla() {
+    const hayFilas = asignacionesActuales.length > 0;
+    const vacio = !hayFilas && !borrador;
+    asignacionesTablaScroll.classList.toggle("hidden", !hayFilas);
+    asignacionesVacio.classList.toggle("hidden", !vacio);
+    asignacionesVacio.innerHTML = vacio ? renderVacio() : "";
+    renderBorrador();
+}
+
+function mostrarTablaConMensaje(texto) {
+    asignacionesVacio.classList.add("hidden");
+    asignacionesTablaScroll.classList.remove("hidden");
+    asignacionesTableBody.innerHTML = `<tr><td colspan="7" class="dash-empty">${escapeHtml(texto)}</td></tr>`;
 }
 
 function renderVacio() {
@@ -473,7 +514,7 @@ function renderVacio() {
     return `
             <div class="asig-vacio">
                 <p class="asig-vacio-titulo">Sin asignaciones para esta fecha</p>
-                <p class="asig-vacio-texto">Si las rutas se parecen a las del último día con asignaciones, cópialas y ajusta solo lo que cambie.</p>
+                <p class="asig-vacio-texto">Si las rutas se parecen a las del último día con asignaciones, cópialas como borrador, ajusta lo que cambie y guarda.</p>
                 <button type="button" class="btn-secondary" data-copiar-dia-anterior>
                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
                     Copiar del día anterior
@@ -485,17 +526,16 @@ function renderVacio() {
 async function cargarAsignaciones() {
     const fecha = asignacionesFiltroFecha.value;
     try {
-        mostrarVacio(false);
-        asignacionesTableBody.innerHTML = '<tr><td colspan="7" class="dash-empty">Cargando...</td></tr>';
+        mostrarTablaConMensaje("Cargando...");
         asignacionesActuales = await window.VehiAmb.api.getAsignacionesPorFecha(fecha);
         asignacionesPorFechaCache.delete(fecha);
 
         asignacionesTableBody.innerHTML = asignacionesActuales.map(renderRow).join("");
-        mostrarVacio(!asignacionesActuales.length);
+        actualizarZonaTabla();
     } catch (error) {
-        mostrarVacio(false);
         asignacionesActuales = [];
-        asignacionesTableBody.innerHTML = '<tr><td colspan="7" class="dash-empty">No fue posible cargar las asignaciones</td></tr>';
+        mostrarTablaConMensaje("No fue posible cargar las asignaciones");
+        renderBorrador();
     }
 
     actualizarBotonExportar();
@@ -577,11 +617,12 @@ document.addEventListener("keydown", (event) => {
 
 // ---------------------------------------------------------------------------
 // Copiar del dia anterior: busca hacia atras (hasta 7 dias, p. ej. de lunes a
-// sabado/viernes) el ultimo dia con asignaciones y las crea para la fecha del
-// reporte -- mismo conductor, vehiculo, destinos y telefono; las
-// observaciones no, porque son novedades de ese dia. Cada una pasa por la
-// validacion normal del backend, asi que las que no apliquen hoy (vehiculo
-// en mantenimiento, conductor ya asignado...) se saltan y se informan.
+// sabado/viernes) el ultimo dia con asignaciones y las carga como BORRADOR
+// para la fecha del reporte -- mismo conductor, vehiculo, destinos y
+// telefono; las observaciones no, porque son novedades de ese dia. Nada se
+// guarda hasta tocar "Guardar": antes se pueden editar (en el formulario) o
+// quitar. Las filas con algo que el guardado rechazaria (vehiculo en
+// mantenimiento, sin destinos...) se marcan de una vez.
 // ---------------------------------------------------------------------------
 const DIAS_HACIA_ATRAS = 7;
 
@@ -604,6 +645,86 @@ async function buscarUltimoDiaConAsignaciones(fecha) {
     return null;
 }
 
+function nombreFilaBorrador(fila) {
+    const conductor = conductoresCatalogo.find((c) => String(c.id) === String(fila.conductor_id));
+    return conductor ? nombreConductor(conductor) : (fila.nombreOrigen || "Sin conductor");
+}
+
+function placaFilaBorrador(fila) {
+    const vehiculo = vehiculosRuta.find((v) => String(v.id) === String(fila.vehiculo_id));
+    return vehiculo?.placa || fila.placaOrigen || "Sin vehículo";
+}
+
+// Lo que el backend rechazaria al guardar, para marcarlo antes.
+function problemasFilaBorrador(fila, indice) {
+    const problemas = [];
+
+    if (!fila.destinos?.length) problemas.push("Sin destinos: edítala y elige los municipios");
+
+    if (!conductoresCatalogo.some((c) => String(c.id) === String(fila.conductor_id))) {
+        problemas.push("Conductor inactivo o no disponible");
+    } else if (asignacionesActuales.some((item) => String(item.conductor_id) === String(fila.conductor_id))) {
+        problemas.push("El conductor ya tiene una ruta guardada ese día");
+    } else if (borrador.filas.some((otra, i) => i < indice && String(otra.conductor_id) === String(fila.conductor_id))) {
+        problemas.push("Conductor repetido en el borrador");
+    }
+
+    const vehiculo = vehiculosRuta.find((v) => String(v.id) === String(fila.vehiculo_id));
+    if (!vehiculo) problemas.push("Vehículo no disponible");
+    else if (vehiculo.estado !== "activo") problemas.push(`Vehículo ${ESTADOS_VEHICULO_LABEL[vehiculo.estado] || "no disponible"}`);
+    else if (borrador.bloqueados?.has(String(vehiculo.id))) problemas.push("Vehículo con mantenimiento ese día");
+
+    if (fila.error) problemas.push(`No se guardó: ${fila.error}`);
+    return problemas;
+}
+
+function renderBorrador() {
+    const activo = Boolean(borrador) && borrador.fecha === asignacionesFiltroFecha.value;
+    asignacionesBorrador.classList.toggle("hidden", !activo);
+    if (!activo) {
+        asignacionesBorrador.innerHTML = "";
+        return;
+    }
+
+    const total = borrador.filas.length;
+    const conProblemas = borrador.filas.filter((fila, i) => problemasFilaBorrador(fila, i).length).length;
+
+    asignacionesBorrador.innerHTML = `
+        <div class="asig-borrador">
+            <div class="asig-borrador-head">
+                <p class="asig-borrador-titulo">Borrador · ${total} ${total === 1 ? "asignación" : "asignaciones"} sin guardar</p>
+                <p class="asig-borrador-texto">Copiadas del ${escapeHtml(fechaLarga(borrador.origen))}. Edita o quita las que cambien y luego guarda.${conProblemas ? ` <strong>${conProblemas} ${conProblemas === 1 ? "tiene" : "tienen"} algo por corregir.</strong>` : ""}</p>
+            </div>
+            ${total ? `<ol class="asig-borrador-lista">
+                ${borrador.filas.map((fila, indice) => {
+                    const problemas = problemasFilaBorrador(fila, indice);
+                    const ruta = fila.destinos?.length
+                        ? fila.destinos.map((d) => d.municipio).join(" → ")
+                        : (fila.rutaOrigen ? `"${fila.rutaOrigen}"` : "Sin destinos");
+                    return `
+                        <li class="asig-borrador-fila${problemas.length ? " tiene-problema" : ""}${indice === editandoBorradorIndice ? " is-editando" : ""}">
+                            <div class="asig-borrador-info">
+                                <strong>${escapeHtml(nombreFilaBorrador(fila))}</strong>
+                                <span>${escapeHtml(placaFilaBorrador(fila))} · ${escapeHtml(ruta)}${fila.telefono ? ` · ${escapeHtml(fila.telefono)}` : ""}</span>
+                                ${fila.observaciones ? `<span class="asig-borrador-obs">${escapeHtml(fila.observaciones)}</span>` : ""}
+                                ${problemas.map((p) => `<span class="asig-borrador-problema">${escapeHtml(p)}</span>`).join("")}
+                            </div>
+                            <div class="asig-borrador-acciones">
+                                <button type="button" class="btn-secondary" data-borrador-editar="${indice}">${indice === editandoBorradorIndice ? "Editando..." : "Editar"}</button>
+                                <button type="button" class="btn-secondary asig-borrador-quitar" data-borrador-quitar="${indice}" aria-label="Quitar del borrador" title="Quitar del borrador">✕</button>
+                            </div>
+                        </li>
+                    `;
+                }).join("")}
+            </ol>` : '<p class="asig-borrador-texto">No quedan asignaciones en el borrador.</p>'}
+            <div class="asig-borrador-pie">
+                <button type="button" class="btn-secondary" data-borrador-descartar>Descartar</button>
+                <button type="button" class="btn-primary" data-borrador-guardar${total ? "" : " disabled"}>Guardar ${total} ${total === 1 ? "asignación" : "asignaciones"}</button>
+            </div>
+        </div>
+    `;
+}
+
 async function copiarDiaAnterior(boton) {
     const fecha = asignacionesFiltroFecha.value;
     if (!fecha) return;
@@ -616,57 +737,171 @@ async function copiarDiaAnterior(boton) {
             return;
         }
 
-        const confirmado = await window.VehiAmb.ui.confirm({
-            title: "Copiar asignaciones",
-            message: `Se copiarán ${origen.items.length} asignaciones del ${fechaLarga(origen.dia)} al ${fechaLarga(fecha)} (conductor, vehículo, destinos y teléfono; las observaciones no). Luego puedes editar o eliminar las que cambien.`,
-            confirmText: "Copiar"
-        });
-        if (!confirmado) return;
+        borrador = {
+            fecha,
+            origen: origen.dia,
+            bloqueados: await vehiculosBloqueadosEn(fecha),
+            filas: origen.items.map((item) => ({
+                conductor_id: item.conductor_id,
+                vehiculo_id: item.vehiculo_id,
+                destinos: Array.isArray(item.destinos) ? item.destinos : [],
+                telefono: item.telefono || "",
+                observaciones: "",
+                nombreOrigen: item.conductor_nombre_reporte || item.conductor_nombre || "",
+                placaOrigen: item.vehiculo_placa || "",
+                rutaOrigen: item.ruta_nombre || "",
+                error: null
+            }))
+        };
 
-        window.VehiAmb.ui.show(loader);
-        let copiadas = 0;
-        const omitidas = [];
+        actualizarZonaTabla();
+        await actualizarDisponibilidad();
+        asignacionesBorrador.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    } catch (error) {
+        window.VehiAmb.ui.showMessage(mensaje, error.message || "No se pudieron copiar las asignaciones", "error");
+    } finally {
+        boton.disabled = false;
+    }
+}
 
-        for (const item of origen.items) {
-            const nombre = item.conductor_nombre_reporte || item.conductor_nombre || "Sin conductor";
-            if (!item.destinos?.length) {
-                omitidas.push(`${nombre}: no tiene destinos elegidos de la lista (ruta antigua en texto libre)`);
-                continue;
-            }
+async function editarFilaBorrador(indice) {
+    const fila = borrador?.filas[indice];
+    if (!fila) return;
 
+    resetForm();
+    editandoBorradorIndice = indice;
+    asignacionFecha.value = borrador.fecha;
+    asignacionFecha.disabled = true;
+    await actualizarDisponibilidad();
+
+    asignacionConductor.value = String(fila.conductor_id || "");
+    asignacionVehiculo.value = String(fila.vehiculo_id || "");
+    // Si el conductor/vehiculo ya no se puede elegir (inactivo, en
+    // mantenimiento...), el select queda en "Selecciona..." para cambiarlo.
+    if (asignacionConductor.selectedOptions[0]?.disabled) asignacionConductor.value = "";
+    if (asignacionVehiculo.selectedOptions[0]?.disabled) asignacionVehiculo.value = "";
+    asignacionTelefono.value = fila.telefono || "";
+    asignacionObservaciones.value = fila.observaciones || "";
+
+    asignacionDestinos.innerHTML = "";
+    if (fila.destinos?.length) {
+        asignacionDestinosLegacyHint.classList.add("hidden");
+        fila.destinos.forEach((destino) => agregarFilaDestino(destino));
+    } else {
+        asignacionDestinosLegacyHint.textContent = fila.rutaOrigen
+            ? `Ruta copiada (texto libre): "${fila.rutaOrigen}". Elige los destinos de la lista.`
+            : "";
+        asignacionDestinosLegacyHint.classList.toggle("hidden", !fila.rutaOrigen);
+        agregarFilaDestino();
+    }
+
+    asignacionFormTitle.textContent = "Editar del borrador";
+    asignacionSubmitButton.textContent = "Actualizar en el borrador";
+    asignacionCancelEditButton.classList.remove("hidden");
+    renderBorrador();
+    asignacionForm.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+async function guardarBorrador(boton) {
+    if (!borrador?.filas.length) return;
+
+    boton.disabled = true;
+    window.VehiAmb.ui.show(loader);
+
+    const pendientes = [];
+    let guardadas = 0;
+
+    try {
+        for (const fila of borrador.filas) {
             try {
                 await window.VehiAmb.api.crearAsignacion({
-                    fecha,
-                    conductor_id: item.conductor_id,
-                    vehiculo_id: item.vehiculo_id,
-                    destinos: item.destinos,
-                    telefono: item.telefono || "",
-                    observaciones: ""
+                    fecha: borrador.fecha,
+                    conductor_id: fila.conductor_id,
+                    vehiculo_id: fila.vehiculo_id,
+                    destinos: fila.destinos,
+                    telefono: fila.telefono,
+                    observaciones: fila.observaciones
                 });
-                copiadas += 1;
+                guardadas += 1;
             } catch (error) {
-                omitidas.push(`${nombre}: ${error.message || "no se pudo copiar"}`);
+                pendientes.push({ ...fila, error: error.message || "no se pudo guardar" });
             }
         }
 
+        // Las que fallaron se quedan en el borrador con su motivo, para
+        // corregirlas y volver a guardar.
+        if (editandoBorradorIndice !== null) resetForm();
+        borrador = pendientes.length ? { ...borrador, filas: pendientes } : null;
+        asignacionesPorFechaCache.clear();
         await cargarAsignaciones();
 
-        if (!omitidas.length) {
-            window.VehiAmb.ui.showMessage(mensaje, `Se copiaron ${copiadas} asignaciones. Revisa y ajusta las que cambien.`);
+        if (!pendientes.length) {
+            window.VehiAmb.ui.showMessage(mensaje, `Se guardaron ${guardadas} asignaciones.`);
         } else {
             window.VehiAmb.ui.showMessage(
                 mensaje,
-                `Se copiaron ${copiadas} de ${origen.items.length}. No se copiaron: ${omitidas.join(" · ")}`,
+                `Se guardaron ${guardadas}; ${pendientes.length} ${pendientes.length === 1 ? "quedó" : "quedaron"} en el borrador con el motivo. Corrígelas y vuelve a guardar.`,
                 "error"
             );
         }
-    } catch (error) {
-        window.VehiAmb.ui.showMessage(mensaje, error.message || "No se pudieron copiar las asignaciones", "error");
     } finally {
         window.VehiAmb.ui.hide(loader);
         boton.disabled = false;
     }
 }
+
+async function descartarBorrador({ preguntar = true } = {}) {
+    if (!borrador) return true;
+    if (preguntar && borrador.filas.length) {
+        const confirmado = await window.VehiAmb.ui.confirm({
+            title: "Descartar borrador",
+            message: `¿Descartar las ${borrador.filas.length} asignaciones del borrador? No se ha guardado ninguna.`,
+            confirmText: "Descartar"
+        });
+        if (!confirmado) return false;
+    }
+
+    if (editandoBorradorIndice !== null) resetForm();
+    borrador = null;
+    actualizarZonaTabla();
+    await actualizarDisponibilidad();
+    return true;
+}
+
+asignacionesBorrador.addEventListener("click", async (event) => {
+    const editar = event.target.closest("[data-borrador-editar]");
+    if (editar) {
+        await editarFilaBorrador(Number(editar.dataset.borradorEditar));
+        return;
+    }
+
+    const quitar = event.target.closest("[data-borrador-quitar]");
+    if (quitar) {
+        const indice = Number(quitar.dataset.borradorQuitar);
+        if (editandoBorradorIndice === indice) resetForm();
+        else if (editandoBorradorIndice !== null && editandoBorradorIndice > indice) editandoBorradorIndice -= 1;
+        borrador.filas.splice(indice, 1);
+        renderBorrador();
+        await actualizarDisponibilidad();
+        return;
+    }
+
+    const guardar = event.target.closest("[data-borrador-guardar]");
+    if (guardar) {
+        await guardarBorrador(guardar);
+        return;
+    }
+
+    if (event.target.closest("[data-borrador-descartar]")) await descartarBorrador();
+});
+
+// Avisa antes de cerrar o recargar la pagina con un borrador sin guardar.
+window.addEventListener("beforeunload", (event) => {
+    if (borrador?.filas.length) {
+        event.preventDefault();
+        event.returnValue = "";
+    }
+});
 
 asignacionesExportarImagenButton.addEventListener("click", async () => {
     cerrarMenuExportar();
@@ -700,7 +935,16 @@ asignacionesExportarExcelButton.addEventListener("click", async () => {
 
 asignacionesFilterForm.addEventListener("submit", (event) => event.preventDefault());
 
-asignacionesFiltroFecha.addEventListener("change", () => {
+asignacionesFiltroFecha.addEventListener("change", async () => {
+    // Cambiar de fecha con un borrador sin guardar: se pregunta antes de
+    // perderlo; si no se acepta, se vuelve a la fecha del borrador.
+    if (borrador && asignacionesFiltroFecha.value !== borrador.fecha) {
+        const fechaNueva = asignacionesFiltroFecha.value;
+        asignacionesFiltroFecha.value = borrador.fecha;
+        if (!(await descartarBorrador())) return;
+        asignacionesFiltroFecha.value = fechaNueva;
+    }
+
     cargarAsignaciones();
     if (!asignacionId.value) {
         asignacionFecha.value = asignacionesFiltroFecha.value;
@@ -730,6 +974,25 @@ asignacionForm.addEventListener("submit", async (event) => {
         telefono: asignacionTelefono.value.trim(),
         observaciones: asignacionObservaciones.value.trim()
     };
+
+    // Editando una fila del borrador: solo se actualiza el borrador, no se
+    // guarda nada todavia.
+    if (editandoBorradorIndice !== null && borrador?.filas[editandoBorradorIndice]) {
+        const anterior = borrador.filas[editandoBorradorIndice];
+        borrador.filas[editandoBorradorIndice] = {
+            ...anterior,
+            conductor_id: payload.conductor_id,
+            vehiculo_id: payload.vehiculo_id,
+            destinos: payload.destinos,
+            telefono: payload.telefono,
+            observaciones: payload.observaciones,
+            error: null
+        };
+        resetForm();
+        renderBorrador();
+        window.VehiAmb.ui.showMessage(mensaje, "Actualizada en el borrador (todavía sin guardar)");
+        return;
+    }
 
     asignacionSubmitButton.disabled = true;
 
