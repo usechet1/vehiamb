@@ -375,6 +375,33 @@
         width: 100%;
     }
 
+    /* En el celular el bloque de la derecha (sincronizar + fechas) ocupa
+       todo el ancho. Antes el texto de "Ultima sincronizacion" no se podia
+       partir (nowrap), ensanchaba el encabezado mas alla de la pantalla y
+       empujaba la fecha "Hasta" (y toda la pagina) hacia la derecha. */
+    .page-header-right {
+        width: 100%;
+        min-width: 0;
+        align-items: stretch;
+    }
+
+    .costos-header-controls {
+        width: 100%;
+        min-width: 0;
+        justify-content: flex-start;
+        gap: 14px;
+    }
+
+    .costos-sync {
+        flex-wrap: wrap;
+        min-width: 0;
+    }
+
+    .costos-sync .field-help {
+        white-space: normal;
+        min-width: 0;
+    }
+
     .costos-kpis-grid,
     .costos-vehiculos-grid,
     .costos-skeleton-grid {
