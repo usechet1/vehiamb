@@ -747,6 +747,24 @@ window.VehiAmb.api = {
         );
     },
 
+    getSaludSistema() {
+        return requestJson(
+            `${window.VehiAmb.API_URL}/admin-logs/salud`,
+            undefined,
+            "No se pudo cargar la salud del sistema"
+        );
+    },
+
+    // tipo: "respaldo" | "prueba-restauracion". El servidor responde 202 y
+    // la tarea sigue en segundo plano.
+    lanzarTareaRespaldo(tipo) {
+        return requestJson(
+            `${window.VehiAmb.API_URL}/admin-logs/salud/${tipo}`,
+            { method: "POST" },
+            "No se pudo iniciar la tarea"
+        );
+    },
+
     getCostosVehiculos({ desde, hasta } = {}) {
         const params = new URLSearchParams();
         if (desde) params.set("desde", desde);

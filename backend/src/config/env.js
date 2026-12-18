@@ -116,6 +116,20 @@ const env = {
   backupRetencionDias: Number(process.env.BACKUP_RETENCION_DIAS || 14),
   pgDumpPath: process.env.PG_DUMP_PATH || "pg_dump",
 
+  // Prueba de restauracion semanal (ver respaldos.service.js): carga la
+  // ultima copia en una base aparte, cuenta tablas y filas, y la vacia otra
+  // vez. Esa base la crea una sola vez el superusuario de Postgres
+  // (CREATE DATABASE vehiamb_prueba_restauracion OWNER <usuario de la app>)
+  // para no tener que darle permiso CREATEDB al usuario de la app.
+  // PSQL_PATH vacio = el psql que esta en la misma carpeta que PG_DUMP_PATH.
+  pruebaRestauracionSchedule: process.env.PRUEBA_RESTAURACION_SCHEDULE || "0 5 * * 0",
+  pruebaRestauracionDb: process.env.PRUEBA_RESTAURACION_DB || "vehiamb_prueba_restauracion",
+  psqlPath: process.env.PSQL_PATH || "",
+
+  // Salud del sistema: dominio publico cuyo certificado SSL se revisa. Vacio
+  // = el de APP_BASE_URL (si es https).
+  saludSslHost: process.env.SALUD_SSL_HOST || "",
+
   // Compresion de PDFs adjuntos (documentos, soportes de mantenimiento, etc.
   // -- ver middlewares/compress-image.js). Ghostscript no viene con Node, es
   // un binario aparte que hay que instalar en el servidor; si GHOSTSCRIPT_PATH

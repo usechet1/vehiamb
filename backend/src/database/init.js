@@ -1378,6 +1378,29 @@ async function ensurePostgresTables() {
       creado_en TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `);
+  // ── Historial de copias de seguridad y pruebas de restauracion ── Cada
+  // ejecucion (automatica o manual) deja una fila, haya salido bien o mal:
+  // es la evidencia que se muestra en Registro y metricas > Salud del
+  // sistema. Es de todo el servidor, no de una empresa (la copia incluye la
+  // base completa), por eso no tiene empresa_id.
+  await db.run(`
+    CREATE TABLE IF NOT EXISTS respaldos_ejecuciones (
+      id BIGSERIAL PRIMARY KEY,
+      tipo TEXT NOT NULL,
+      origen TEXT NOT NULL DEFAULT 'programado',
+      estado TEXT NOT NULL DEFAULT 'en_curso',
+      iniciado_en TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      finalizado_en TIMESTAMPTZ,
+      duracion_ms INTEGER,
+      archivo TEXT,
+      tamano_bytes BIGINT,
+      detalle JSONB,
+      error TEXT,
+      usuario_id BIGINT REFERENCES usuarios(id) ON DELETE SET NULL
+    )
+  `);
+  await db.run("CREATE INDEX IF NOT EXISTS idx_respaldos_ejecuciones_tipo_iniciado ON respaldos_ejecuciones (tipo, iniciado_en DESC)");
+
   // Creacion nueva tabla para agregar comentarios en el apartado de notificaciones.
   await db.run(`
      CREATE TABLE IF NOT EXISTS notificacion_comentarios (

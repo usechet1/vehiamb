@@ -19,7 +19,7 @@
             <div class="page-header">
                 <div>
                     <h1>Registro y métricas</h1>
-                    <p class="page-kicker">Acceso, registro de usuarios, errores del sistema y uso de la app -- exclusivo de Administrador.</p>
+                    <p class="page-kicker">Acceso, registro de usuarios, errores, uso de la app y salud del sistema -- exclusivo de Administrador.</p>
                 </div>
             </div>
 
@@ -29,6 +29,7 @@
                 <button type="button" class="tab-button" data-tab-vista="registro">Registro</button>
                 <button type="button" class="tab-button" data-tab-vista="errores">Errores</button>
                 <button type="button" class="tab-button" data-tab-vista="notificaciones">Notificaciones</button>
+                <button type="button" class="tab-button" data-tab-vista="salud">Salud del sistema</button>
             </div>
 
             <!-- ================= METRICAS ================= -->
@@ -327,6 +328,32 @@
                             <div class="pagination-buttons">
                                 <button type="button" id="notificacionesPrevPage" class="btn-secondary">Anterior</button>
                                 <button type="button" id="notificacionesNextPage" class="btn-secondary">Siguiente</button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- ================= SALUD DEL SISTEMA ================= -->
+            <div id="adminLogsBloqueSalud" class="hidden">
+                <section class="section-card">
+                    <div class="section-card-body">
+                        <div id="saludResumen" class="salud-resumen" aria-live="polite">
+                            <span class="salud-resumen-texto">Cargando...</span>
+                        </div>
+
+                        <div id="saludTarjetas" class="salud-grid"></div>
+
+                        <div class="costos-card salud-historial">
+                            <h3>Últimas ejecuciones</h3>
+                            <p class="field-help">Cada copia de seguridad y cada prueba de restauración, automática o manual, queda registrada aquí con su resultado.</p>
+                            <div class="table-scroll tabla-tarjetas-contenedor">
+                                <table class="import-table tabla-tarjetas">
+                                    <thead>
+                                        <tr><th>Fecha</th><th>Tarea</th><th>Resultado</th><th>Quién</th><th>Duración</th><th>Detalle</th></tr>
+                                    </thead>
+                                    <tbody id="saludHistorialBody"><tr><td colspan="6" class="dash-empty">Cargando...</td></tr></tbody>
+                                </table>
                             </div>
                         </div>
                     </div>

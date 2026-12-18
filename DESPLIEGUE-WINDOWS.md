@@ -449,6 +449,11 @@ schtasks /run /tn "VehiAmbBackend"
   backend esté vivo). Falta definir `BACKUP_DIR` en el `.env` del servidor
   apuntando a un disco/recurso de red distinto al de la base de datos — sin
   eso, cae en una carpeta local que no protege contra una falla de disco.
+  El resultado de cada copia se ve en Registro y métricas > Salud del sistema.
+- Prueba de restauración semanal (domingos 5 AM, misma pestaña): necesita una
+  base vacía creada UNA vez como superusuario (`postgres`):
+  `CREATE DATABASE vehiamb_prueba_restauracion OWNER admin_vehiamb;`
+  Usa el `psql.exe` de la misma carpeta que `PG_DUMP_PATH`.
 - Guardar el `.env` en un lugar seguro fuera del repo.
 - El backend depende de que la sesión RDP de `user2` se mantenga iniciada
   (Fase 6, Task Scheduler) para conservar el acceso a

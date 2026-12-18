@@ -12,5 +12,8 @@ router.get("/registro", asyncHandler(adminLogsController.getRegistro));
 router.get("/errores", asyncHandler(adminLogsController.getErrores));
 router.get("/notificaciones", asyncHandler(adminLogsController.getNotificaciones));
 router.get("/metricas", asyncHandler(adminLogsController.getMetricas));
+router.get("/salud", asyncHandler(adminLogsController.getSalud));
+router.post("/salud/respaldo", asyncHandler(adminLogsController.lanzarRespaldo));
+router.post("/salud/prueba-restauracion", asyncHandler(adminLogsController.lanzarPruebaRestauracion));
 
 module.exports = router;

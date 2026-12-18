@@ -4,6 +4,7 @@ const bloqueAccesos = document.getElementById("adminLogsBloqueAccesos");
 const bloqueRegistro = document.getElementById("adminLogsBloqueRegistro");
 const bloqueErrores = document.getElementById("adminLogsBloqueErrores");
 const bloqueNotificaciones = document.getElementById("adminLogsBloqueNotificaciones");
+const bloqueSalud = document.getElementById("adminLogsBloqueSalud");
 
 const loader = document.getElementById("loader");
 const mensaje = document.getElementById("mensaje");
@@ -60,6 +61,11 @@ function actualizarTabsUI() {
     bloqueRegistro.classList.toggle("hidden", vistaActual !== "registro");
     bloqueErrores.classList.toggle("hidden", vistaActual !== "errores");
     bloqueNotificaciones.classList.toggle("hidden", vistaActual !== "notificaciones");
+    bloqueSalud.classList.toggle("hidden", vistaActual !== "salud");
+    if (vistaActual !== "salud") detenerSondeoSalud();
+
+    // En el celular las pestañas se desplazan de lado: la activa siempre a la vista.
+    adminLogsTabs.querySelector(".tab-button.active")?.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
 adminLogsTabs.addEventListener("click", (event) => {
@@ -74,6 +80,8 @@ adminLogsTabs.addEventListener("click", (event) => {
     if (vistaActual === "registro" && !registroCargado) cargarRegistro();
     if (vistaActual === "errores" && !erroresCargados) cargarErrores();
     if (vistaActual === "notificaciones" && !notificacionesCargadas) cargarNotificaciones();
+    // Salud se recarga cada vez: es el estado de este momento.
+    if (vistaActual === "salud") cargarSalud();
 });
 
 // ── Drawer compartido por las 3 pestañas de logs ──────────────────────
@@ -892,6 +900,379 @@ notificacionesTableBody.addEventListener("click", (event) => {
     );
 });
 
+// ════════════════════════ SALUD DEL SISTEMA ════════════════════════
+// Copia de seguridad, prueba de restauracion, certificado SSL, disco y
+// version. Los niveles (ok / advertencia / critico) los decide el backend
+// (salud-sistema.service.js); aqui solo se pintan.
+const saludResumen = document.getElementById("saludResumen");
+const saludTarjetas = document.getElementById("saludTarjetas");
+const saludHistorialBody = document.getElementById("saludHistorialBody");
+
+const NIVELES_SALUD = {
+    ok: { badge: "badge-verde", texto: "Al día" },
+    advertencia: { badge: "badge-amarillo", texto: "Atención" },
+    critico: { badge: "badge-rojo", texto: "Crítico" },
+    desconocido: { badge: "badge-gris", texto: "Sin datos" }
+};
+
+let saludSondeo = null;
+let saludCargando = false;
+
+function detenerSondeoSalud() {
+    if (saludSondeo) clearTimeout(saludSondeo);
+    saludSondeo = null;
+}
+
+function formatBytes(bytes) {
+    if (bytes === null || bytes === undefined) return "--";
+    const unidades = ["B", "KB", "MB", "GB", "TB"];
+    let valor = Number(bytes);
+    let i = 0;
+    while (valor >= 1024 && i < unidades.length - 1) {
+        valor /= 1024;
+        i += 1;
+    }
+    return `${valor.toLocaleString("es-CO", { maximumFractionDigits: valor < 10 && i > 0 ? 1 : 0 })} ${unidades[i]}`;
+}
+
+function formatDuracionLarga(ms) {
+    if (ms === null || ms === undefined) return "--";
+    if (ms < 60000) return formatDuracion(ms);
+    const min = Math.floor(ms / 60000);
+    const seg = Math.round((ms % 60000) / 1000);
+    return `${min} min ${seg} s`;
+}
+
+function haceCuanto(fecha) {
+    if (!fecha) return "--";
+    const minutos = Math.round((Date.now() - new Date(fecha).getTime()) / 60000);
+    if (minutos < 1) return "Hace un momento";
+    if (minutos < 60) return `Hace ${minutos} min`;
+    const horas = Math.round(minutos / 60);
+    if (horas < 48) return `Hace ${horas} ${horas === 1 ? "hora" : "horas"}`;
+    return `Hace ${Math.round(horas / 24)} días`;
+}
+
+function badgeNivel(nivel) {
+    const info = NIVELES_SALUD[nivel] || NIVELES_SALUD.desconocido;
+    return `<span class="badge ${info.badge}">${info.texto}</span>`;
+}
+
+function filaDato(etiqueta, valorHtml) {
+    return `<div class="salud-dato"><dt>${escapeHtml(etiqueta)}</dt><dd>${valorHtml}</dd></div>`;
+}
+
+function tarjetaSalud({ clave, titulo, nivel, principal, secundario, datos = [], avisos = [], error, acciones = "" }) {
+    return `
+        <article class="salud-card salud-card--${escapeHtml(nivel)}" data-salud="${escapeHtml(clave)}">
+            <header class="salud-card-head">
+                <h3>${escapeHtml(titulo)}</h3>
+                ${badgeNivel(nivel)}
+            </header>
+            <div class="salud-principal">${principal}</div>
+            ${secundario ? `<div class="salud-secundario">${secundario}</div>` : ""}
+            ${error ? `<div class="salud-error" role="alert">${escapeHtml(error)}</div>` : ""}
+            ${avisos.map((aviso) => `<div class="salud-aviso">${escapeHtml(aviso)}</div>`).join("")}
+            ${datos.length ? `<dl class="salud-datos">${datos.join("")}</dl>` : ""}
+            ${acciones ? `<div class="salud-acciones">${acciones}</div>` : ""}
+        </article>
+    `;
+}
+
+function etiquetaResultado(estado) {
+    if (estado === "exitoso") return `<span class="badge badge-verde">Correcta</span>`;
+    if (estado === "fallido") return `<span class="badge badge-rojo">Falló</span>`;
+    if (estado === "en_curso") return `<span class="badge badge-amarillo">En curso</span>`;
+    return `<span class="badge badge-gris">${escapeHtml(estado || "--")}</span>`;
+}
+
+function botonTarea(tipo, texto, salud) {
+    const ocupado = Boolean(salud.tarea_en_curso);
+    return `<button type="button" class="btn-secondary" data-salud-tarea="${tipo}" ${ocupado ? "disabled" : ""}>${escapeHtml(texto)}</button>`;
+}
+
+function tarjetaRespaldo(salud) {
+    const r = salud.respaldo;
+    const enCurso = r.ultima?.estado === "en_curso";
+    const avisos = [];
+    if (r.carpeta.por_defecto) {
+        avisos.push("BACKUP_DIR no está configurado: las copias quedan dentro de la carpeta del proyecto. Debería apuntar a otro disco o a una carpeta de red.");
+    }
+    if (r.sin_historial) {
+        avisos.push("Las copias anteriores a esta versión no dejaron registro: la fecha se toma del archivo más reciente de la carpeta.");
+    }
+    if (r.carpeta.error) avisos.push(`No se pudo leer la carpeta de copias: ${r.carpeta.error}`);
+
+    const datos = [];
+    if (r.ultima && !enCurso) {
+        datos.push(filaDato("Último intento", `${etiquetaResultado(r.ultima.estado)} ${escapeHtml(formatDateTime(r.ultima.iniciado_en))}`));
+    }
+    if (r.ultima_exitosa) {
+        datos.push(filaDato("Tamaño de la copia", escapeHtml(formatBytes(r.ultima_exitosa.tamano_bytes))));
+        datos.push(filaDato("Duración", escapeHtml(formatDuracionLarga(r.ultima_exitosa.duracion_ms))));
+    }
+    datos.push(filaDato("Programación", escapeHtml(r.programacion)));
+    datos.push(filaDato(
+        "Copias guardadas",
+        r.carpeta.cantidad
+            ? `${r.carpeta.cantidad} (${escapeHtml(formatBytes(r.carpeta.tamano_total_bytes))}) · se conservan ${escapeHtml(r.retencion_dias)} días`
+            : "Ninguna"
+    ));
+    datos.push(filaDato("Carpeta", `<span class="salud-ruta">${escapeHtml(r.carpeta.ruta)}</span>`));
+
+    return tarjetaSalud({
+        clave: "respaldo",
+        titulo: "Copia de seguridad",
+        nivel: r.nivel,
+        principal: enCurso ? "Copia en curso…" : escapeHtml(r.fecha_ultima_buena ? haceCuanto(r.fecha_ultima_buena) : "Nunca"),
+        secundario: enCurso
+            ? `Iniciada ${escapeHtml(formatDateTime(r.ultima.iniciado_en))}`
+            : r.fecha_ultima_buena
+                ? `Última copia correcta: ${escapeHtml(formatDateTime(r.fecha_ultima_buena))}`
+                : "No se ha hecho ninguna copia correcta",
+        error: r.ultima?.estado === "fallido" ? `El último intento falló: ${r.ultima.error || "sin detalle"}` : null,
+        avisos,
+        datos,
+        acciones: botonTarea("respaldo", enCurso ? "Copia en curso…" : "Hacer copia ahora", salud)
+    });
+}
+
+function tarjetaRestauracion(salud) {
+    const r = salud.restauracion;
+    const enCurso = r.ultima?.estado === "en_curso";
+    const ultimaBuena = r.ultima_exitosa;
+    const d = ultimaBuena?.detalle || {};
+    const datos = [];
+
+    if (r.ultima && !enCurso) {
+        datos.push(filaDato("Último intento", `${etiquetaResultado(r.ultima.estado)} ${escapeHtml(formatDateTime(r.ultima.iniciado_en))}`));
+    }
+    if (ultimaBuena) {
+        if (d.archivo_fecha) datos.push(filaDato("Copia probada", `Del ${escapeHtml(formatDateTime(d.archivo_fecha))}`));
+        if (d.tablas !== undefined) {
+            datos.push(filaDato("Tablas restauradas", `${escapeHtml(d.tablas)} de ${escapeHtml(d.tablas_produccion)}`));
+        }
+        if (d.filas_totales !== undefined) datos.push(filaDato("Filas restauradas", escapeHtml(Number(d.filas_totales).toLocaleString("es-CO"))));
+        if (d.filas_clave) {
+            const claves = Object.entries(d.filas_clave)
+                .filter(([, n]) => n !== null)
+                .map(([tabla, n]) => `${tabla}: ${Number(n).toLocaleString("es-CO")}`)
+                .join(" · ");
+            if (claves) datos.push(filaDato("Registros clave", escapeHtml(claves)));
+        }
+        datos.push(filaDato("Duración", escapeHtml(formatDuracionLarga(ultimaBuena.duracion_ms))));
+    }
+    datos.push(filaDato("Programación", escapeHtml(r.programacion)));
+
+    const avisos = [];
+    if (ultimaBuena && d.tablas_faltantes?.length) {
+        avisos.push(`Tablas que hoy existen y no estaban en la copia: ${d.tablas_faltantes.join(", ")}. Puede ser normal si se actualizó la app después de la copia.`);
+    }
+
+    return tarjetaSalud({
+        clave: "restauracion",
+        titulo: "Prueba de restauración",
+        nivel: r.nivel,
+        principal: enCurso ? "Prueba en curso…" : escapeHtml(ultimaBuena ? haceCuanto(ultimaBuena.finalizado_en) : "Nunca"),
+        secundario: enCurso
+            ? "Cargando la última copia en una base de datos aparte"
+            : ultimaBuena
+                ? "La última copia se cargó completa en una base de datos aparte"
+                : "Se carga la última copia en una base de datos aparte para comprobar que sirve",
+        error: r.ultima?.estado === "fallido" ? `La última prueba falló: ${r.ultima.error || "sin detalle"}` : null,
+        avisos,
+        datos,
+        acciones: botonTarea("prueba-restauracion", enCurso ? "Prueba en curso…" : "Probar restauración ahora", salud)
+    });
+}
+
+function tarjetaCertificado(salud) {
+    const c = salud.certificado;
+    const datos = [];
+    if (c.host) datos.push(filaDato("Dominio", `<span class="salud-ruta">${escapeHtml(c.host)}</span>`));
+    if (c.valido_hasta) {
+        datos.push(filaDato("Vence", escapeHtml(formatDate(c.valido_hasta))));
+        datos.push(filaDato("Emitido", escapeHtml(formatDate(c.valido_desde))));
+    }
+    if (c.emisor) datos.push(filaDato("Emisor", escapeHtml(c.emisor)));
+
+    let principal = "--";
+    if (typeof c.dias_restantes === "number") {
+        principal = c.dias_restantes < 0 ? "Vencido" : `${c.dias_restantes} ${c.dias_restantes === 1 ? "día" : "días"}`;
+    }
+
+    return tarjetaSalud({
+        clave: "certificado",
+        titulo: "Certificado SSL",
+        nivel: c.nivel,
+        principal: escapeHtml(principal),
+        secundario: typeof c.dias_restantes === "number" ? "Hasta que vence el certificado del sitio" : escapeHtml(c.resumen),
+        error: c.error || (c.error_autorizacion ? `Certificado no válido: ${c.error_autorizacion}` : null),
+        datos
+    });
+}
+
+function tarjetaDisco(salud) {
+    const d = salud.disco;
+    const barras = d.discos.map((disco) => {
+        if (typeof disco.pct_libre !== "number") {
+            return `<div class="salud-disco"><div class="salud-disco-titulo">${escapeHtml(disco.etiqueta)}</div><div class="salud-error">${escapeHtml(disco.error || "No se pudo medir")}</div></div>`;
+        }
+        const usado = Math.max(0, Math.min(100, 100 - disco.pct_libre));
+        return `
+            <div class="salud-disco">
+                <div class="salud-disco-titulo">
+                    <span>${escapeHtml(disco.etiqueta)}</span>
+                    <span class="salud-disco-unidad">${escapeHtml(disco.unidad.toUpperCase())}</span>
+                </div>
+                <div class="salud-barra salud-barra--${escapeHtml(disco.nivel)}" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(usado)}" aria-label="Espacio usado">
+                    <span style="width:${usado.toFixed(1)}%"></span>
+                </div>
+                <div class="salud-disco-texto">${escapeHtml(formatBytes(disco.libre_bytes))} libres de ${escapeHtml(formatBytes(disco.total_bytes))} (${escapeHtml(disco.pct_libre.toLocaleString("es-CO"))} %)</div>
+            </div>
+        `;
+    }).join("");
+
+    return tarjetaSalud({
+        clave: "disco",
+        titulo: "Espacio en disco",
+        nivel: d.nivel,
+        principal: escapeHtml(d.resumen),
+        secundario: barras,
+        avisos: d.avisos
+    });
+}
+
+function tarjetaVersion(salud) {
+    const v = salud.version;
+    const datos = [];
+    if (v.commit?.fecha) datos.push(filaDato("Fecha del cambio", escapeHtml(formatDateTime(v.commit.fecha))));
+    datos.push(filaDato("Backend iniciado", `${escapeHtml(formatDateTime(v.servidor_iniciado_en))} <span class="salud-tenue">(${escapeHtml(haceCuanto(v.servidor_iniciado_en).toLowerCase())})</span>`));
+    if (v.rama) datos.push(filaDato("Rama", escapeHtml(v.rama)));
+    datos.push(filaDato("Node.js", escapeHtml(v.node)));
+
+    const avisos = [];
+    if (v.pendiente_reinicio) {
+        const nuevo = v.commit_en_disco;
+        avisos.push(
+            `Se descargó una versión más nueva${nuevo ? ` (${nuevo.hash_corto}${nuevo.mensaje ? `: ${nuevo.mensaje}` : ""})` : ""}, pero el backend no se ha reiniciado: sigue corriendo la anterior.`
+        );
+    }
+
+    return tarjetaSalud({
+        clave: "version",
+        titulo: "Versión desplegada",
+        nivel: v.nivel,
+        principal: v.commit ? `<code class="salud-commit">${escapeHtml(v.commit.hash_corto)}</code>` : escapeHtml(v.resumen),
+        secundario: v.commit?.mensaje ? escapeHtml(v.commit.mensaje) : "",
+        avisos,
+        datos
+    });
+}
+
+function detalleEjecucion(item) {
+    if (item.estado === "fallido") {
+        const texto = item.error || "Sin detalle";
+        return `<span class="salud-error-texto salud-detalle-recortado" title="${escapeHtml(texto)}">${escapeHtml(texto)}</span>`;
+    }
+    if (item.estado === "en_curso") return "En curso…";
+    if (item.tipo === "backup") return escapeHtml(`${formatBytes(item.tamano_bytes)}${item.archivo ? ` · ${item.archivo}` : ""}`);
+    const d = item.detalle || {};
+    if (d.tablas !== undefined) {
+        return escapeHtml(`${d.tablas} de ${d.tablas_produccion} tablas · ${Number(d.filas_totales || 0).toLocaleString("es-CO")} filas`);
+    }
+    return "--";
+}
+
+function renderHistorialSalud(historial) {
+    if (!historial.length) {
+        saludHistorialBody.innerHTML = `<tr><td colspan="6" class="dash-empty">Todavía no hay ejecuciones registradas. La primera copia automática quedará aquí, o puedes hacer una ahora.</td></tr>`;
+        return;
+    }
+    saludHistorialBody.innerHTML = historial.map((item) => `
+        <tr>
+            <td data-label="Fecha">${escapeHtml(formatDateTime(item.iniciado_en))}</td>
+            <td class="td-principal" data-label="Tarea">${item.tipo === "backup" ? "Copia de seguridad" : "Prueba de restauración"}</td>
+            <td data-label="Resultado">${etiquetaResultado(item.estado)}</td>
+            <td data-label="Quién">${item.origen === "manual" ? escapeHtml(item.usuario_nombre || "Manual") : "Automática"}</td>
+            <td data-label="Duración">${escapeHtml(formatDuracionLarga(item.duracion_ms))}</td>
+            <td data-label="Detalle" class="salud-td-detalle">${detalleEjecucion(item)}</td>
+        </tr>
+    `).join("");
+}
+
+function renderSalud(salud) {
+    const info = NIVELES_SALUD[salud.nivel] || NIVELES_SALUD.desconocido;
+    const texto = salud.pendientes
+        ? `${salud.pendientes} ${salud.pendientes === 1 ? "punto requiere" : "puntos requieren"} atención`
+        : "Todo en orden";
+    saludResumen.className = `salud-resumen salud-resumen--${salud.nivel}`;
+    saludResumen.innerHTML = `
+        <span class="badge ${info.badge}">${info.texto}</span>
+        <span class="salud-resumen-texto">${escapeHtml(texto)}</span>
+        <span class="salud-resumen-hora">Revisado ${escapeHtml(formatDateTime(salud.generado_en))}</span>
+        <button type="button" class="btn-secondary" id="saludActualizar">Actualizar</button>
+    `;
+
+    saludTarjetas.innerHTML = [
+        tarjetaRespaldo(salud),
+        tarjetaRestauracion(salud),
+        tarjetaCertificado(salud),
+        tarjetaDisco(salud),
+        tarjetaVersion(salud)
+    ].join("");
+
+    renderHistorialSalud(salud.historial || []);
+}
+
+async function cargarSalud() {
+    if (saludCargando) return;
+    saludCargando = true;
+    detenerSondeoSalud();
+    try {
+        const salud = await window.VehiAmb.api.getSaludSistema();
+        renderSalud(salud);
+        // Mientras corre una copia o una prueba, se vuelve a consultar sola
+        // hasta que termine (solo si la pestaña sigue abierta).
+        const enCurso = salud.tarea_en_curso
+            || salud.respaldo.ultima?.estado === "en_curso"
+            || salud.restauracion.ultima?.estado === "en_curso";
+        if (enCurso && vistaActual === "salud") {
+            saludSondeo = setTimeout(cargarSalud, 4000);
+        }
+    } catch (error) {
+        console.error(error);
+        saludResumen.className = "salud-resumen salud-resumen--critico";
+        saludResumen.innerHTML = `<span class="salud-resumen-texto">${escapeHtml(error.message || "No se pudo cargar la salud del sistema")}</span>`;
+    } finally {
+        saludCargando = false;
+    }
+}
+
+saludResumen.addEventListener("click", (event) => {
+    if (event.target.closest("#saludActualizar")) cargarSalud();
+});
+
+saludTarjetas.addEventListener("click", async (event) => {
+    const boton = event.target.closest("[data-salud-tarea]");
+    if (!boton || boton.disabled) return;
+
+    saludTarjetas.querySelectorAll("[data-salud-tarea]").forEach((b) => { b.disabled = true; });
+    try {
+        await window.VehiAmb.api.lanzarTareaRespaldo(boton.dataset.saludTarea);
+        window.VehiAmb.ui.showMessage(
+            mensaje,
+            boton.dataset.saludTarea === "respaldo"
+                ? "Copia de seguridad iniciada. El resultado aparecerá aquí al terminar."
+                : "Prueba de restauración iniciada. El resultado aparecerá aquí al terminar.",
+            "success"
+        );
+    } catch (error) {
+        window.VehiAmb.ui.showMessage(mensaje, error.message || "No se pudo iniciar la tarea", "error");
+    }
+    cargarSalud();
+});
+
 document.addEventListener("DOMContentLoaded", () => {
     // Metricas sin fechas: el backend usa los ultimos 30 dias. (Antes se
     // ponia "Desde = hoy" y la grafica mostraba un solo punto.)
@@ -906,6 +1287,14 @@ document.addEventListener("DOMContentLoaded", () => {
         accesosSearch.value = params.get("buscar") || "";
         actualizarTabsUI();
         cargarAccesos();
+        return;
+    }
+
+    // Enlace desde un aviso de copia de seguridad fallida ("ver_salud_sistema").
+    if (params.get("vista") === "salud") {
+        vistaActual = "salud";
+        actualizarTabsUI();
+        cargarSalud();
         return;
     }
 

@@ -9868,3 +9868,301 @@ button.resumen-vehiculo {
         gap: 10px;
     }
 }
+
+/* ── Registro y métricas: pestañas ──────────────────────────────────────
+   Son seis: en el celular no caben repartidas en partes iguales (la regla
+   general de .tabs a <=640px), así que se desplazan de lado. */
+#adminLogsTabs {
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+}
+
+#adminLogsTabs::-webkit-scrollbar {
+    display: none;
+}
+
+#adminLogsTabs .tab-button {
+    white-space: nowrap;
+    flex: 0 0 auto;
+}
+
+@media (max-width: 640px) {
+    #adminLogsTabs {
+        gap: 4px;
+        margin-left: -4px;
+        margin-right: -4px;
+        padding: 0 4px;
+    }
+
+    #adminLogsTabs .tab-button {
+        flex: 0 0 auto;
+        padding: 12px 10px;
+    }
+}
+
+/* ── Salud del sistema ─────────────────────────────────────────────────── */
+.salud-resumen {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 12px 14px;
+    margin-bottom: 16px;
+    border: 1px solid var(--color-border);
+    border-left: 4px solid var(--color-muted);
+    border-radius: 10px;
+    background: var(--color-surface-2);
+}
+
+.salud-resumen--ok { border-left-color: var(--color-success); }
+.salud-resumen--advertencia { border-left-color: var(--color-warning); }
+.salud-resumen--critico { border-left-color: var(--color-primary); }
+
+.salud-resumen-texto {
+    font-weight: 700;
+    color: var(--color-ink);
+}
+
+.salud-resumen-hora {
+    color: var(--color-muted);
+    font-size: 0.8rem;
+}
+
+.salud-resumen .btn-secondary {
+    margin-left: auto;
+}
+
+.salud-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+    gap: 14px;
+    margin-bottom: 20px;
+    align-items: start;
+}
+
+.salud-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    background: var(--color-surface);
+    border: 0.5px solid var(--color-border);
+    border-radius: 12px;
+    padding: 16px;
+    overflow: hidden;
+}
+
+.salud-card::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: var(--color-muted);
+}
+
+.salud-card--ok::before { background: var(--color-success); }
+.salud-card--advertencia::before { background: var(--color-warning); }
+.salud-card--critico::before { background: var(--color-primary); }
+
+.salud-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.salud-card-head h3 {
+    margin: 0;
+    font-size: 0.78rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--color-muted);
+}
+
+.salud-principal {
+    font-size: 1.45rem;
+    font-weight: 800;
+    color: var(--color-ink);
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+.salud-secundario {
+    color: var(--color-ink-soft);
+    font-size: 0.86rem;
+    overflow-wrap: anywhere;
+}
+
+.salud-commit {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 1.3rem;
+}
+
+.salud-error,
+.salud-aviso {
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 0.84rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+}
+
+.salud-error {
+    background: #fff0f2;
+    color: var(--color-primary-dark);
+    border: 1px solid #f5c2c9;
+}
+
+.salud-aviso {
+    background: var(--color-warning-bg);
+    color: var(--color-warning);
+}
+
+.salud-error-texto {
+    color: var(--color-primary-dark);
+}
+
+.salud-datos {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding-top: 10px;
+    border-top: 1px solid var(--color-border);
+    font-size: 0.85rem;
+}
+
+.salud-dato {
+    display: grid;
+    grid-template-columns: minmax(110px, 38%) 1fr;
+    gap: 10px;
+    align-items: baseline;
+}
+
+.salud-dato dt {
+    color: var(--color-muted);
+    font-weight: 600;
+}
+
+.salud-dato dd {
+    margin: 0;
+    color: var(--color-ink);
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.salud-dato .badge {
+    margin-right: 4px;
+}
+
+.salud-ruta {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.8rem;
+    word-break: break-all;
+}
+
+.salud-tenue {
+    color: var(--color-muted);
+}
+
+.salud-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 2px;
+}
+
+.salud-disco + .salud-disco {
+    margin-top: 12px;
+}
+
+.salud-disco-titulo {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-weight: 700;
+    color: var(--color-ink);
+    margin-bottom: 6px;
+}
+
+.salud-disco-unidad {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    color: var(--color-muted);
+    font-weight: 600;
+    font-size: 0.8rem;
+}
+
+.salud-barra {
+    height: 10px;
+    border-radius: 999px;
+    background: var(--color-surface-2);
+    border: 1px solid var(--color-border);
+    overflow: hidden;
+}
+
+.salud-barra span {
+    display: block;
+    height: 100%;
+    background: var(--color-success);
+}
+
+.salud-barra--advertencia span { background: var(--color-warning); }
+.salud-barra--critico span { background: var(--color-primary); }
+
+.salud-disco-texto {
+    margin-top: 4px;
+    font-size: 0.82rem;
+    color: var(--color-muted);
+}
+
+.salud-historial h3 {
+    margin-bottom: 4px;
+}
+
+.salud-historial .field-help {
+    display: block;
+    margin: 0 0 10px;
+}
+
+/* Errores largos: tres lineas en la tabla, el texto completo en el title. */
+.salud-detalle-recortado {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.import-table.tabla-tarjetas td.salud-td-detalle {
+    overflow-wrap: anywhere;
+}
+
+/* Solo en modo tabla: en modo tarjeta la celda ocupa todo el ancho. */
+@container (min-width: 721px) {
+    .import-table.tabla-tarjetas td.salud-td-detalle {
+        max-width: 360px;
+    }
+}
+
+@media (max-width: 640px) {
+    .salud-resumen .btn-secondary,
+    .salud-acciones .btn-secondary {
+        width: 100%;
+        margin-left: 0;
+    }
+
+    .salud-dato {
+        grid-template-columns: 1fr;
+        gap: 0;
+    }
+
+    .salud-principal {
+        font-size: 1.3rem;
+    }
+}

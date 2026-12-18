@@ -1,4 +1,6 @@
 const adminLogsService = require("../services/admin-logs.service");
+const saludSistemaService = require("../services/salud-sistema.service");
+const respaldosService = require("../services/respaldos.service");
 
 function parsePage(query) {
   return {
@@ -65,4 +67,20 @@ exports.getMetricas = async (req, res) => {
     { empresaId: req.empresaId, permisos: req.user?.permisos || [] }
   );
   res.json(metricas);
+};
+
+// ── Salud del sistema ──────────────────────────────────────────────────
+exports.getSalud = async (req, res) => {
+  res.json(await saludSistemaService.getSalud());
+};
+
+// La copia y la prueba se lanzan en segundo plano (pueden tardar mas de lo
+// que el proxy deja abierta una peticion): responde 202 y la pantalla
+// consulta GET /salud hasta que termine.
+exports.lanzarRespaldo = async (req, res) => {
+  res.status(202).json(respaldosService.lanzarEnSegundoPlano("backup", { origen: "manual", usuarioId: req.user?.id || null }));
+};
+
+exports.lanzarPruebaRestauracion = async (req, res) => {
+  res.status(202).json(respaldosService.lanzarEnSegundoPlano("restauracion", { origen: "manual", usuarioId: req.user?.id || null }));
 };

@@ -61,6 +61,12 @@ const ACCIONES = {
     ver_accesos: {
         label: "Ver accesos",
         url: (payload) => `admin-logs.html?vista=accesos&buscar=${encodeURIComponent(payload?.email || "")}`
+    },
+    // Copia de seguridad o prueba de restauracion fallida: abre Registro y
+    // metricas > Salud del sistema.
+    ver_salud_sistema: {
+        label: "Ver salud del sistema",
+        url: () => "admin-logs.html?vista=salud"
     }
 };
 

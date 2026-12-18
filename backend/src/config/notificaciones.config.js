@@ -53,6 +53,10 @@ const TIPOS = {
   simit_multa_detectada: { categoria: "incidente", prioridad: "alta", titulo: "Nuevo comparendo detectado en SIMIT" },
   simit_estado_cambiado: { categoria: "incidente", prioridad: "media", titulo: "Cambio de estado en SIMIT" },
   simit_consulta_fallo: { categoria: "sistema", prioridad: "media", titulo: "Consulta SIMIT fallida" },
+  // Copias de seguridad (ver respaldos.service.js): solo las automaticas, y
+  // solo a quienes tienen logs.view (Administrador).
+  respaldo_fallido: { categoria: "sistema", prioridad: "alta", titulo: "Copia de seguridad fallida" },
+  prueba_restauracion_fallida: { categoria: "sistema", prioridad: "alta", titulo: "Prueba de restauración fallida" },
   // La prioridad real se calcula segun la severidad de lo encontrado (ver
   // evaluarNotificacionInspeccion); "media" es solo el valor por defecto.
   inspeccion_con_hallazgos: { categoria: "inspeccion", prioridad: "media", titulo: "Inspección con hallazgos" },
