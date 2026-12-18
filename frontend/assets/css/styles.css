@@ -9582,6 +9582,54 @@ button.resumen-vehiculo {
     line-height: 1.35;
 }
 
+/* Tabla de Accesos en escritorio: que quepa sin desplazarse de lado (antes
+   media 1154px y en un portatil la columna IP quedaba fuera de la vista).
+   Fecha, cuenta, navegador e IP pueden partirse en dos lineas. */
+#adminLogsBloqueAccesos .import-table th,
+#adminLogsBloqueAccesos .import-table td {
+    padding-right: 8px;
+    padding-left: 8px;
+}
+
+.import-table td.acceso-td-fecha {
+    min-width: 96px;
+    white-space: normal;
+}
+
+.import-table td.acceso-td-cuenta {
+    min-width: 150px;
+    max-width: 230px;
+    white-space: normal;
+}
+
+.acceso-cuenta-nombre {
+    display: block;
+    color: var(--color-ink);
+    font-weight: 700;
+}
+
+.acceso-cuenta-correo {
+    display: block;
+    color: var(--color-muted);
+    font-size: 0.8rem;
+    overflow-wrap: anywhere;
+}
+
+/* La IP solo se parte en los ":" de una IPv6 (<wbr> en admin-logs.js);
+   una IPv4 nunca se corta por la mitad. */
+.import-table td.td-accion [data-acceso-detalle] {
+    min-height: 34px;
+    max-width: 160px;
+    padding: 6px 10px;
+    font-size: 0.8rem;
+    white-space: normal;
+    overflow-wrap: normal;
+}
+
+.import-table.tabla-tarjetas td.td-accion {
+    overflow-wrap: normal;
+}
+
 .acceso-geo-credito {
     margin: 8px 0 0;
     font-size: 0.75rem;
@@ -9590,4 +9638,147 @@ button.resumen-vehiculo {
 .acceso-geo-credito a {
     color: inherit;
     text-decoration: underline;
+}
+
+
+/* Tablas que pasan a tarjetas cuando no caben (Registro y metricas: Accesos,
+   Registro, Errores, Notificaciones). Antes, en el celular solo se veian las
+   dos primeras columnas y el boton de detalle quedaba fuera de la pantalla.
+   Cada celda lleva data-label con el nombre de su columna.
+   Se decide por el ancho REAL de la tabla (container query), no de la
+   ventana: en un portatil de 1024px con el menu lateral abierto la tabla
+   tiene menos espacio que en una tablet sin menu. */
+.solo-movil {
+    display: none;
+}
+
+.tabla-tarjetas-contenedor {
+    container-type: inline-size;
+}
+
+/* En escritorio (modo tabla) el texto largo -- rutas y mensajes de error,
+   titulos de notificaciones, correos -- se parte en varias lineas en vez de
+   ensanchar la tabla y esconder el boton "Ver detalle" a la derecha. */
+.import-table.tabla-tarjetas td {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.import-table.tabla-tarjetas td[data-label="Fecha"] {
+    min-width: 96px;
+    overflow-wrap: normal;
+}
+
+.import-table.tabla-tarjetas td .badge,
+.import-table.tabla-tarjetas td.td-accion .btn-secondary:not([data-acceso-detalle]) {
+    white-space: nowrap;
+}
+
+@container (max-width: 720px) {
+    .solo-movil {
+        display: inline;
+    }
+
+    .tabla-tarjetas thead {
+        display: none;
+    }
+
+    .tabla-tarjetas,
+    .tabla-tarjetas tbody {
+        display: block;
+        width: 100%;
+    }
+
+    .tabla-tarjetas tbody tr {
+        display: block;
+        padding: 12px 2px;
+        border-bottom: 1px solid var(--color-border);
+    }
+
+    .import-table.tabla-tarjetas tbody td {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        min-width: 0;
+        max-width: none;
+        padding: 3px 0;
+        border: 0;
+        white-space: normal;
+        text-align: right;
+        overflow-wrap: anywhere;
+    }
+
+    .import-table.tabla-tarjetas tbody td[data-label]::before {
+        content: attr(data-label);
+        flex-shrink: 0;
+        color: var(--color-muted);
+        font-size: 0.7rem;
+        font-weight: 800;
+        letter-spacing: 0.03em;
+        text-align: left;
+        text-transform: uppercase;
+    }
+
+    /* El dato principal de la fila va arriba, en negrita y sin etiqueta. */
+    .import-table.tabla-tarjetas tbody td.td-principal {
+        display: block;
+        order: -1;
+        margin-bottom: 2px;
+        color: var(--color-ink);
+        font-size: 0.92rem;
+        font-weight: 700;
+        text-align: left;
+    }
+
+    .import-table.tabla-tarjetas tbody td.td-principal::before {
+        content: none;
+    }
+
+    .tabla-tarjetas tbody tr {
+        display: flex;
+        flex-direction: column;
+    }
+
+    /* Boton de detalle a todo el ancho, comodo de tocar. */
+    .import-table.tabla-tarjetas tbody td.td-accion {
+        display: block;
+        padding-top: 8px;
+    }
+
+    .import-table.tabla-tarjetas tbody td.td-accion::before {
+        content: none;
+    }
+
+    .tabla-tarjetas td.td-accion .btn-secondary {
+        flex-direction: column;
+        gap: 2px;
+        width: 100%;
+        min-height: 42px;
+        margin: 0;
+    }
+
+    /* Accesos: "Ver detalle" y debajo la IP, pequena (las IPv6 son largas). */
+    .import-table.tabla-tarjetas tbody td.acceso-td-cuenta {
+        max-width: none;
+    }
+
+    .tabla-tarjetas td.td-accion [data-acceso-detalle] {
+        max-width: none;
+        min-height: 42px;
+        font-size: 0.875rem;
+    }
+
+    .tabla-tarjetas .acceso-ip-boton {
+        color: var(--color-muted);
+        font-size: 0.74rem;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+
+    /* Filas de "Cargando..." / "Sin resultados". */
+    .import-table.tabla-tarjetas tbody td.dash-empty {
+        display: block;
+        text-align: center;
+    }
 }

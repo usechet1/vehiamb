@@ -361,20 +361,22 @@ function renderAccesosRow(item, indice) {
     const fueraDelPais = item.ubicacion?.pais_codigo && item.ubicacion.pais_codigo !== "CO";
     return `
         <tr>
-            <td>${formatDateTime(item.creado_en)}</td>
-            <td>${escapeHtml(item.email_intentado)}</td>
-            <td>${escapeHtml(item.usuario_nombre) || "--"}</td>
-            <td><span class="badge ${ACCESO_RESULTADO_CLASS[item.resultado] || "badge-amarillo"}">${ACCESO_RESULTADO_LABEL[item.resultado] || item.resultado}</span></td>
-            <td class="acceso-td-texto">${escapeHtml(navegador) || "--"}</td>
-            <td class="acceso-td-texto">${ubicacion ? (fueraDelPais ? `<span class="badge badge-amarillo" title="Acceso desde fuera de Colombia">${escapeHtml(ubicacion)}</span>` : escapeHtml(ubicacion)) : "--"}</td>
-            <td><button type="button" class="btn-secondary" data-acceso-detalle="${indice}">${escapeHtml(item.ip) || "--"}</button></td>
+            <td class="acceso-td-fecha" data-label="Fecha">${formatDateTime(item.creado_en)}</td>
+            <td class="td-principal acceso-td-cuenta" data-label="Cuenta">
+                ${item.usuario_nombre ? `<span class="acceso-cuenta-nombre">${escapeHtml(item.usuario_nombre)}</span>` : ""}
+                <span class="acceso-cuenta-correo">${escapeHtml(item.email_intentado).replace("@", "<wbr>@")}</span>
+            </td>
+            <td data-label="Resultado"><span class="badge ${ACCESO_RESULTADO_CLASS[item.resultado] || "badge-amarillo"}">${ACCESO_RESULTADO_LABEL[item.resultado] || item.resultado}</span></td>
+            <td class="acceso-td-texto" data-label="Navegador">${escapeHtml(navegador) || "--"}</td>
+            <td class="acceso-td-texto" data-label="País">${ubicacion ? (fueraDelPais ? `<span class="badge badge-amarillo" title="Acceso desde fuera de Colombia">${escapeHtml(ubicacion)}</span>` : escapeHtml(ubicacion)) : "--"}</td>
+            <td class="td-accion" data-label="IP"><button type="button" class="btn-secondary" data-acceso-detalle="${indice}"><span class="solo-movil">Ver detalle</span><span class="acceso-ip-boton">${escapeHtml(item.ip).replace(/:/g, ":<wbr>") || "--"}</span></button></td>
         </tr>
     `;
 }
 
 async function cargarAccesos() {
     try {
-        accesosTableBody.innerHTML = '<tr><td colspan="7" class="dash-empty">Cargando...</td></tr>';
+        accesosTableBody.innerHTML = '<tr><td colspan="6" class="dash-empty">Cargando...</td></tr>';
         const resultado = await window.VehiAmb.api.getLogsAcceso({
             search: accesosSearch.value.trim() || undefined,
             resultado: accesosResultado.value || undefined,
@@ -389,7 +391,7 @@ async function cargarAccesos() {
 
         accesosTableBody.innerHTML = resultado.items.length
             ? resultado.items.map(renderAccesosRow).join("")
-            : '<tr><td colspan="7" class="dash-empty">Sin resultados</td></tr>';
+            : '<tr><td colspan="6" class="dash-empty">Sin resultados</td></tr>';
 
         accesosSummary.textContent = `${resultado.total} registros encontrados`;
         accesosListSummary.textContent = `Página ${resultado.page} de ${resultado.totalPages} · ${resultado.total} registros`;
@@ -398,7 +400,7 @@ async function cargarAccesos() {
         accesosCargados = true;
     } catch (error) {
         console.error(error);
-        accesosTableBody.innerHTML = '<tr><td colspan="7" class="dash-empty">No fue posible cargar los accesos</td></tr>';
+        accesosTableBody.innerHTML = '<tr><td colspan="6" class="dash-empty">No fue posible cargar los accesos</td></tr>';
     }
 }
 
@@ -493,11 +495,11 @@ const REGISTRO_EVENTO_CLASS = {
 function renderRegistroRow(item, indice) {
     return `
         <tr>
-            <td>${formatDateTime(item.creado_en)}</td>
-            <td>${escapeHtml(item.usuario_afectado_nombre) || "Usuario eliminado"}</td>
-            <td><span class="badge ${REGISTRO_EVENTO_CLASS[item.evento] || "badge-amarillo"}">${REGISTRO_EVENTO_LABEL[item.evento] || item.evento}</span></td>
-            <td>${escapeHtml(item.actor_nombre) || "--"}</td>
-            <td><button type="button" class="btn-secondary" data-registro-detalle="${indice}">Ver detalle</button></td>
+            <td data-label="Fecha">${formatDateTime(item.creado_en)}</td>
+            <td class="td-principal" data-label="Usuario afectado">${escapeHtml(item.usuario_afectado_nombre) || "Usuario eliminado"}</td>
+            <td data-label="Evento"><span class="badge ${REGISTRO_EVENTO_CLASS[item.evento] || "badge-amarillo"}">${REGISTRO_EVENTO_LABEL[item.evento] || item.evento}</span></td>
+            <td data-label="Realizado por">${escapeHtml(item.actor_nombre) || "--"}</td>
+            <td class="td-accion"><button type="button" class="btn-secondary" data-registro-detalle="${indice}">Ver detalle</button></td>
         </tr>
     `;
 }
@@ -594,12 +596,12 @@ let erroresState = { page: 1, totalPages: 1 };
 function renderErroresRow(item, indice) {
     return `
         <tr>
-            <td>${formatDateTime(item.creado_en)}</td>
-            <td>${escapeHtml(item.metodo)}</td>
-            <td>${escapeHtml(item.ruta)}</td>
-            <td><span class="badge badge-rojo">${item.status_code}</span></td>
-            <td>${escapeHtml(item.mensaje)}</td>
-            <td><button type="button" class="btn-secondary" data-error-detalle="${indice}">Ver detalle</button></td>
+            <td data-label="Fecha">${formatDateTime(item.creado_en)}</td>
+            <td data-label="Método">${escapeHtml(item.metodo)}</td>
+            <td class="td-principal" data-label="Ruta">${escapeHtml(item.ruta)}</td>
+            <td data-label="Código"><span class="badge badge-rojo">${item.status_code}</span></td>
+            <td data-label="Mensaje">${escapeHtml(item.mensaje)}</td>
+            <td class="td-accion"><button type="button" class="btn-secondary" data-error-detalle="${indice}">Ver detalle</button></td>
         </tr>
     `;
 }
@@ -706,13 +708,13 @@ function renderNotificacionRow(item, indice) {
 
     return `
         <tr>
-            <td>${formatDateTime(item.fecha_creacion)}</td>
-            <td>${escapeHtml(item.usuario_nombre) || "Usuario eliminado"}</td>
-            <td>${categoria.icono} ${escapeHtml(categoria.label)}</td>
-            <td>${prioridad.icono} ${escapeHtml(prioridad.label)}</td>
-            <td>${escapeHtml(item.titulo) || "--"}</td>
-            <td><span class="badge ${NOTIFICACION_ESTADO_CLASS[item.estado] || "badge-gris"}">${NOTIFICACION_ESTADO_LABEL[item.estado] || item.estado}</span></td>
-            <td><button type="button" class="btn-secondary" data-notificacion-detalle="${indice}">Ver detalle</button></td>
+            <td data-label="Fecha">${formatDateTime(item.fecha_creacion)}</td>
+            <td data-label="Destinatario">${escapeHtml(item.usuario_nombre) || "Usuario eliminado"}</td>
+            <td data-label="Categoría">${categoria.icono} ${escapeHtml(categoria.label)}</td>
+            <td data-label="Prioridad">${prioridad.icono} ${escapeHtml(prioridad.label)}</td>
+            <td class="td-principal" data-label="Título">${escapeHtml(item.titulo) || "--"}</td>
+            <td data-label="Estado"><span class="badge ${NOTIFICACION_ESTADO_CLASS[item.estado] || "badge-gris"}">${NOTIFICACION_ESTADO_LABEL[item.estado] || item.estado}</span></td>
+            <td class="td-accion"><button type="button" class="btn-secondary" data-notificacion-detalle="${indice}">Ver detalle</button></td>
         </tr>
     `;
 }
