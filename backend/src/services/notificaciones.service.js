@@ -8,6 +8,7 @@ const notificacionComentariosRepository = require("../repositories/notificacion-
 const novedadesRepository = require("../repositories/novedades.repository");
 const vehiculosRepository = require("../repositories/vehiculos.repository");
 const notifConfig = require("../config/notificaciones.config");
+const { esCriticoInspeccion } = require("../config/hallazgos.config");
 const emailChannel = require("./notificaciones-email.channel");
 const whatsappChannel = require("./notificaciones-whatsapp.channel");
 const { aAdjuntos, serializarAdjuntos } = require("../utils/adjuntos");
@@ -140,13 +141,30 @@ async function evaluarNotificacionInspeccion({ inspeccion, vehiculo, currentUser
   if (currentUser?.rol !== "Conductor") return;
   if (totalItemsFaltantes <= 0 && totalItemsMal <= 0) return;
 
+  // Prioridad segun lo que se encontro, no siempre "alta": casi todas las
+  // inspecciones traen algo (una linterna, el botiquin incompleto), y si
+  // todas llegaban como "Alta" la etiqueta dejaba de significar algo y la
+  // gente dejaba de leerlas. Criterio de severidad compartido con el
+  // "Resumen del dia" (config/hallazgos.config.js):
+  //   alta        -> algun item critico en mal estado (llantas, luces, liquidos)
+  //   media       -> solo items de atencion en mal estado (kit, extintor, botiquin)
+  //   informativa -> nada en mal estado, solo items sin revisar
+  const criticos = (itemsMal || []).filter(esCriticoInspeccion);
+  const otros = (itemsMal || []).filter((item) => !esCriticoInspeccion(item));
+  const prioridad = criticos.length ? "alta" : totalItemsMal > 0 ? "media" : "informativa";
+  const titulo = criticos.length
+    ? "Inspección con hallazgos críticos"
+    : totalItemsMal > 0
+      ? "Inspección con hallazgos"
+      : "Inspección incompleta";
+
+  const etiquetas = (lista) => lista.map((item) => item.item_label).filter(Boolean).join(", ");
   const partes = [];
+  if (criticos.length) partes.push(`${criticos.length} hallazgo${criticos.length === 1 ? "" : "s"} crítico${criticos.length === 1 ? "" : "s"} (${etiquetas(criticos)})`);
+  if (otros.length) partes.push(`${otros.length} ítem${otros.length === 1 ? "" : "s"} en mal estado (${etiquetas(otros)})`);
+  // Si itemsMal no trae el detalle, al menos el total.
+  if (!criticos.length && !otros.length && totalItemsMal > 0) partes.push(`${totalItemsMal} ítem${totalItemsMal === 1 ? "" : "s"} en mal estado`);
   if (totalItemsFaltantes > 0) partes.push(`${totalItemsFaltantes} ítem${totalItemsFaltantes === 1 ? "" : "s"} sin revisar`);
-  if (totalItemsMal > 0) {
-    const etiquetasMal = (itemsMal || []).map((item) => item.item_label).filter(Boolean);
-    const desglose = etiquetasMal.length ? ` (${etiquetasMal.join(", ")})` : "";
-    partes.push(`${totalItemsMal} ítem${totalItemsMal === 1 ? "" : "s"} en mal estado${desglose}`);
-  }
 
   // El payload de la accion "ver_vehiculo" viaja como el resto (para el CTA
   // y el enlace de la app), pero aqui se aprovecha para cargar tambien el
@@ -159,6 +177,8 @@ async function evaluarNotificacionInspeccion({ inspeccion, vehiculo, currentUser
   // mano. Mismo criterio que documents.alertas_vencimiento.
   await notificarUsuariosConPermiso("inspections.alertas_hallazgos", {
     tipo: "inspeccion_con_hallazgos",
+    prioridad,
+    titulo,
     mensaje: `El conductor ${currentUser.nombre} inició un viaje con el vehículo ${vehiculo.placa} y la inspección preventiva quedó con ${partes.join(" y ")}.`,
     vehiculo_id: vehiculo.id,
     referencia_tipo: "inspeccion",

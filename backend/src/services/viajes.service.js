@@ -13,6 +13,7 @@ const notificacionComentariosRepository = require("../repositories/notificacion-
 const usuariosRepository = require("../repositories/usuarios.repository");
 const { hoyIso, mananaIso } = require("../utils/fecha-negocio");
 const { parseAdjuntos } = require("../utils/adjuntos");
+const { grupoDeInspeccion, grupoDePreoperacional } = require("../config/hallazgos.config");
 
 // Documentos relevantes para un control de transito en carretera. "otro" se
 // deja afuera a proposito -- ahi cae de todo (misceláneo) y no es lo primero
@@ -249,47 +250,9 @@ async function listarRecientesEmpresa(empresaId, { fechaDesde, fechaHasta, condu
 // ── Resumen del dia (boton "Resumen del dia" de Viajes recientes) ──────────
 //
 // Agrupa los hallazgos de la jornada por TIPO (no item por item) para
-// responder "que esta fallando" sin abrir viaje por viaje. Un hallazgo es un
-// item de la inspeccion preventiva en estado "mal" o una pregunta del
-// preoperacional respondida "no" (ver los catalogos en inspecciones.service.js
-// y preoperacionales.service.js). Severidad: "critica" = impide operar
-// (llantas, luces, liquidos, condicion del conductor); "atencion" = hay que
-// resolverlo pero no detiene el vehiculo (kit, equipo, documentacion, etc.).
-const GRUPOS_HALLAZGO = {
-  llantas: { tipo: "Llantas", corto: "llantas", severidad: "critica" },
-  luces: { tipo: "Luces", corto: "luces", severidad: "critica" },
-  liquidos: { tipo: "Nivel de líquidos", corto: "líquidos", severidad: "critica" },
-  conductor: { tipo: "Condición del conductor", corto: "conductor", severidad: "critica" },
-  kit: { tipo: "Kit de herramientas", corto: "kit", severidad: "atencion" },
-  extintor: { tipo: "Extintor", corto: "extintor", severidad: "atencion" },
-  botiquin: { tipo: "Botiquín", corto: "botiquín", severidad: "atencion" },
-  documentacion: { tipo: "Documentación", corto: "documentos", severidad: "atencion" },
-  ruta: { tipo: "Conocimiento de la ruta", corto: "ruta", severidad: "atencion" },
-  comunicacion: { tipo: "Celular cargado", corto: "celular", severidad: "atencion" },
-  limpieza: { tipo: "Limpieza y orden", corto: "limpieza", severidad: "atencion" }
-};
-
-const GRUPO_POR_CODIGO_INSPECCION = {
-  aceite: "liquidos",
-  luces: "luces",
-  luces_traseras: "luces",
-  extintor: "extintor",
-  botiquin: "botiquin"
-};
-
-const GRUPO_POR_CODIGO_PREOPERACIONAL = {
-  descanso: "conductor",
-  libre_sustancias: "conductor",
-  estado_salud: "conductor",
-  licencia_conduccion: "documentacion",
-  cedula: "documentacion",
-  soat: "documentacion",
-  rtm: "documentacion",
-  conoce_ruta: "ruta",
-  celular_cargado: "comunicacion",
-  limpieza_orden: "limpieza"
-};
-
+// responder "que esta fallando" sin abrir viaje por viaje. El catalogo de
+// grupos y su severidad vive en config/hallazgos.config.js (compartido con la
+// notificacion "Inspeccion con hallazgos", para que ambas digan lo mismo).
 const FECHA_ISO_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
 function sumarDias(fechaIso, dias) {
@@ -321,27 +284,6 @@ function resolverRangoResumen({ fechaDesde, fechaHasta }) {
   return { desde, hasta };
 }
 
-// Item de un catalogo que ya no existe (o de datos viejos sin codigo): se
-// agrupa solo, con su propio texto, en vez de perderse.
-function grupoFueraDeCatalogo(fuente, item) {
-  const etiqueta = item.item_label || item.item_codigo || "Otro";
-  return { clave: `${fuente}:${item.item_codigo || etiqueta}`, tipo: etiqueta, corto: etiqueta.toLowerCase(), severidad: "atencion" };
-}
-
-function grupoDeInspeccion(item) {
-  const codigo = String(item.item_codigo || "");
-  const clave = codigo.startsWith("llanta_")
-    ? "llantas"
-    : codigo.startsWith("kit_")
-      ? "kit"
-      : GRUPO_POR_CODIGO_INSPECCION[codigo];
-  return clave ? { clave, ...GRUPOS_HALLAZGO[clave] } : grupoFueraDeCatalogo("inspeccion", item);
-}
-
-function grupoDePreoperacional(item) {
-  const clave = GRUPO_POR_CODIGO_PREOPERACIONAL[String(item.item_codigo || "")];
-  return clave ? { clave, ...GRUPOS_HALLAZGO[clave] } : grupoFueraDeCatalogo("preoperacional", item);
-}
 
 // Un mismo item malo reportado en dos viajes del mismo vehiculo dentro del
 // rango cuenta UNA vez (es el mismo problema, no dos) -- por eso los

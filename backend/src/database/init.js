@@ -2,6 +2,7 @@ const env = require("../config/env");
 const db = require("./query");
 const { hashPassword } = require("../utils/password");
 const gastoConductorMatcher = require("../services/gasto-conductor-matcher");
+const { condicionSqlCriticoInspeccion } = require("../config/hallazgos.config");
 
 async function columnExists(tableName, columnName) {
   if (db.client === "postgres") {
@@ -411,6 +412,33 @@ const ROLE_PERMISSIONS = {
     "novedades.create"
   ]
 };
+
+// "Inspeccion con hallazgos" se creaba siempre con prioridad "alta". Ahora la
+// prioridad depende de la severidad (ver evaluarNotificacionInspeccion); esto
+// reclasifica las ya creadas con el mismo criterio, mirando los items "mal"
+// de la inspeccion a la que apuntan. Idempotente: solo toca las que siguen
+// con el formato viejo (prioridad alta + titulo generico); no cambia si
+// estan leidas o no.
+async function reclasificarNotificacionesInspeccion() {
+  const critico = condicionSqlCriticoInspeccion("ii.item_codigo");
+  await db.run(`
+    UPDATE notificaciones n
+    SET prioridad = CASE
+          WHEN EXISTS (SELECT 1 FROM inspeccion_items ii WHERE ii.inspeccion_id = n.referencia_id AND ii.estado = 'mal' AND ${critico}) THEN 'alta'
+          WHEN EXISTS (SELECT 1 FROM inspeccion_items ii WHERE ii.inspeccion_id = n.referencia_id AND ii.estado = 'mal') THEN 'media'
+          ELSE 'informativa'
+        END,
+        titulo = CASE
+          WHEN EXISTS (SELECT 1 FROM inspeccion_items ii WHERE ii.inspeccion_id = n.referencia_id AND ii.estado = 'mal' AND ${critico}) THEN 'Inspección con hallazgos críticos'
+          WHEN EXISTS (SELECT 1 FROM inspeccion_items ii WHERE ii.inspeccion_id = n.referencia_id AND ii.estado = 'mal') THEN 'Inspección con hallazgos'
+          ELSE 'Inspección incompleta'
+        END
+    WHERE n.tipo = 'inspeccion_con_hallazgos'
+      AND n.referencia_tipo = 'inspeccion'
+      AND n.prioridad = 'alta'
+      AND n.titulo = 'Inspección con hallazgos'
+  `);
+}
 
 async function seedRolesAndPermissions() {
   for (const [codigo, modulo, descripcion] of PERMISSIONS) {
@@ -1852,6 +1880,7 @@ ensurePostgresTables()
       AND n.referencia_id = m.id
       AND n.vehiculo_id IS NULL
   `))
+  .then(reclasificarNotificacionesInspeccion)
   // ── Fin de la fase de migraciones ──
   //
   // Este catch NO es cosmetico: sin el, cualquier fallo en alguna de las

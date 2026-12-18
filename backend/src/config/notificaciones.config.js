@@ -52,7 +52,9 @@ const TIPOS = {
   simit_multa_detectada: { categoria: "incidente", prioridad: "alta", titulo: "Nuevo comparendo detectado en SIMIT" },
   simit_estado_cambiado: { categoria: "incidente", prioridad: "media", titulo: "Cambio de estado en SIMIT" },
   simit_consulta_fallo: { categoria: "sistema", prioridad: "media", titulo: "Consulta SIMIT fallida" },
-  inspeccion_con_hallazgos: { categoria: "inspeccion", prioridad: "alta", titulo: "Inspección con hallazgos" },
+  // La prioridad real se calcula segun la severidad de lo encontrado (ver
+  // evaluarNotificacionInspeccion); "media" es solo el valor por defecto.
+  inspeccion_con_hallazgos: { categoria: "inspeccion", prioridad: "media", titulo: "Inspección con hallazgos" },
   entrega_recibida_registrada: { categoria: "entrega", prioridad: "media", titulo: "Acta de vehículo registrada" },
   novedad_respondida: { categoria: "incidente", prioridad: "media", titulo: "Respuesta a tu novedad" }
 };
