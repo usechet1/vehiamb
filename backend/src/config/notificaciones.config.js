@@ -11,7 +11,8 @@ const CATEGORIAS = {
   sistema: { label: "Sistema", icono: "⚙️" },
   inventario: { label: "Inventario", icono: "📦" },
   inspeccion: { label: "Inspecciones", icono: "🔍" },
-  entrega: { label: "Actas de vehículo", icono: "🤝" }
+  entrega: { label: "Actas de vehículo", icono: "🤝" },
+  seguridad: { label: "Seguridad", icono: "🔐" }
 };
 
 // orden: menor = mayor urgencia. Las críticas siempre se muestran primero.
@@ -56,7 +57,11 @@ const TIPOS = {
   // evaluarNotificacionInspeccion); "media" es solo el valor por defecto.
   inspeccion_con_hallazgos: { categoria: "inspeccion", prioridad: "media", titulo: "Inspección con hallazgos" },
   entrega_recibida_registrada: { categoria: "entrega", prioridad: "media", titulo: "Acta de vehículo registrada" },
-  novedad_respondida: { categoria: "incidente", prioridad: "media", titulo: "Respuesta a tu novedad" }
+  novedad_respondida: { categoria: "incidente", prioridad: "media", titulo: "Respuesta a tu novedad" },
+  // Alertas de seguridad del inicio de sesion (ver alertas-acceso.service.js).
+  // Solo llegan a usuarios con rol Administrador.
+  acceso_fuera_pais: { categoria: "seguridad", prioridad: "alta", titulo: "Inicio de sesión desde fuera de Colombia" },
+  intentos_fallidos_login: { categoria: "seguridad", prioridad: "alta", titulo: "Varios intentos fallidos de inicio de sesión" }
 };
 
 // Umbrales (en días) para generar recordatorios automáticos de vencimiento.

@@ -10,7 +10,9 @@ const CATEGORIAS = {
     usuario: { label: "Usuarios", icono: "👤" },
     sistema: { label: "Sistema", icono: "⚙️" },
     inventario: { label: "Inventario", icono: "📦" },
-    inspeccion: { label: "Inspecciones", icono: "🔍" }
+    inspeccion: { label: "Inspecciones", icono: "🔍" },
+    entrega: { label: "Actas de vehículo", icono: "🤝" },
+    seguridad: { label: "Seguridad", icono: "🔐" }
 };
 
 const PRIORIDADES = {
@@ -53,6 +55,12 @@ const ACCIONES = {
     ver_novedad: {
         label: "Ver novedad",
         url: (payload) => `novedades.html?novedad_id=${payload?.novedad_id}`
+    },
+    // Alertas de seguridad (solo Administradores): abre Registro y metricas >
+    // Accesos ya filtrado por la cuenta afectada.
+    ver_accesos: {
+        label: "Ver accesos",
+        url: (payload) => `admin-logs.html?vista=accesos&buscar=${encodeURIComponent(payload?.email || "")}`
     }
 };
 

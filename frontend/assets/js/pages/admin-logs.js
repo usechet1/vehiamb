@@ -441,7 +441,7 @@ accesosTableBody.addEventListener("click", (event) => {
             <p><strong>Usuario:</strong> ${escapeHtml(item.usuario_nombre) || "No identificado"}</p>
             <p><strong>Resultado:</strong> ${ACCESO_RESULTADO_LABEL[item.resultado] || item.resultado}</p>
             <p><strong>IP:</strong> ${escapeHtml(item.ip) || "--"}</p>
-            <p><strong>Ubicación aproximada:</strong> ${escapeHtml(describirUbicacion(item.ubicacion, { conRegion: true })) || "No disponible"}</p>
+            <p><strong>País (según la IP):</strong> ${escapeHtml(describirUbicacion(item.ubicacion, { conRegion: true })) || "No disponible"}</p>
             <p><strong>Navegador / dispositivo:</strong> ${escapeHtml(describirNavegador(item.user_agent)) || "No disponible"}</p>
             ${item.user_agent ? `
                 <details class="acceso-ua-original">
@@ -449,7 +449,7 @@ accesosTableBody.addEventListener("click", (event) => {
                     <code>${escapeHtml(item.user_agent)}</code>
                 </details>
             ` : ""}
-            ${item.ubicacion && !item.ubicacion.red_local ? '<p class="field-help">Ubicación según la IP; puede indicar la ciudad del operador y no la exacta. IP Geolocation by <a href="https://db-ip.com" target="_blank" rel="noopener">DB-IP</a>.</p>' : ""}
+            ${item.ubicacion && !item.ubicacion.red_local ? '<p class="field-help">Con una VPN sale el país de la VPN, no el real. IP Geolocation by <a href="https://db-ip.com" target="_blank" rel="noopener">DB-IP</a>.</p>' : ""}
         `
     );
 });
@@ -799,8 +799,21 @@ notificacionesTableBody.addEventListener("click", (event) => {
 });
 
 document.addEventListener("DOMContentLoaded", () => {
-    actualizarTabsUI();
     metricasDesde.value = hoyISO();
     registroDesde.value = hoyISO();
+
+    // Enlace desde una alerta de seguridad (accion "ver_accesos"):
+    // admin-logs.html?vista=accesos&buscar=correo abre Accesos ya filtrado
+    // por la cuenta afectada.
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("vista") === "accesos") {
+        vistaActual = "accesos";
+        accesosSearch.value = params.get("buscar") || "";
+        actualizarTabsUI();
+        cargarAccesos();
+        return;
+    }
+
+    actualizarTabsUI();
     cargarMetricas();
 });

@@ -9,6 +9,7 @@ const { generarTokenReset, hashTokenReset } = require("../utils/reset-token");
 const { getTransporter } = require("../utils/mailer");
 const env = require("../config/env");
 const { ubicarIp } = require("../utils/geoip");
+const { evaluarAcceso } = require("./alertas-acceso.service");
 
 const RESET_TOKEN_VIGENCIA_HORAS = 1;
 
@@ -16,16 +17,27 @@ const RESET_TOKEN_VIGENCIA_HORAS = 1;
 // el login (mismo criterio que notificarUsuarioCreado en usuarios.service.js).
 // La ubicacion sale de la base GeoIP local (utils/geoip.js, sin llamadas
 // externas); si no esta disponible se guarda el acceso igual, sin ciudad.
+//
+// Despues de guardarlo se evaluan las alertas de seguridad para los
+// Administradores (acceso desde fuera de Colombia, varios intentos fallidos;
+// ver alertas-acceso.service.js). Van despues del INSERT porque cuentan los
+// accesos ya guardados, incluido este.
 function registrarAcceso(data) {
   ubicarIp(data.ip)
     .catch(() => null)
-    .then((ubicacion) => logsAccesoRepository.registrar({
-      ...data,
-      ciudad: ubicacion?.ciudad ?? null,
-      region: ubicacion?.region ?? null,
-      pais: ubicacion?.pais ?? null,
-      pais_codigo: ubicacion?.pais_codigo ?? null
-    }))
+    .then(async (ubicacion) => {
+      const acceso = {
+        ...data,
+        ciudad: ubicacion?.ciudad ?? null,
+        region: ubicacion?.region ?? null,
+        pais: ubicacion?.pais ?? null,
+        pais_codigo: ubicacion?.pais_codigo ?? null
+      };
+      await logsAccesoRepository.registrar(acceso);
+      await evaluarAcceso(acceso).catch((error) =>
+        console.error("No fue posible evaluar las alertas de acceso:", error.message)
+      );
+    })
     .catch((error) => console.error("No fue posible registrar el log de acceso:", error.message));
 }
 
@@ -96,6 +108,7 @@ async function login(payload, meta = {}) {
   if (!user.activo) {
     registrarAcceso({
       usuario_id: user.id,
+      usuario_nombre: user.nombre,
       empresa_id: user.empresa_id,
       email_intentado: email,
       resultado: "usuario_inactivo",
@@ -109,6 +122,7 @@ async function login(payload, meta = {}) {
   if (!validPassword) {
     registrarAcceso({
       usuario_id: user.id,
+      usuario_nombre: user.nombre,
       empresa_id: user.empresa_id,
       email_intentado: email,
       resultado: "credenciales_invalidas",
@@ -120,6 +134,7 @@ async function login(payload, meta = {}) {
 
   registrarAcceso({
     usuario_id: user.id,
+    usuario_nombre: user.nombre,
     empresa_id: user.empresa_id,
     email_intentado: email,
     resultado: "exitoso",

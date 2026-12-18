@@ -207,7 +207,26 @@ async function findByPermission(permissionCode, empresaId) {
   );
 }
 
+// Usuarios activos de la empresa con un rol puntual (por nombre). Se usa
+// para las alertas de seguridad, que van SOLO a Administradores y no a
+// quien tenga cierto permiso (ver alertas-acceso.service.js). role_nombre es
+// el nombre vigente en la tabla roles; u.rol es la columna heredada.
+async function findActivosPorRol(rolNombre, empresaId) {
+  return db.all(
+    `
+      SELECT u.id, u.nombre, u.email, COALESCE(r.nombre, u.rol) AS rol
+      FROM usuarios u
+      LEFT JOIN roles r ON r.id = u.role_id
+      WHERE u.activo = TRUE
+        AND u.empresa_id = ?
+        AND COALESCE(r.nombre, u.rol) = ?
+    `,
+    [empresaId, rolNombre]
+  );
+}
+
 module.exports = {
+  findActivosPorRol,
   findByEmail,
   findById,
   findAll,

@@ -1,7 +1,8 @@
 // Descarga (o actualiza) la base GeoIP local que usa el panel de Accesos para
-// mostrar ciudad y pais de cada inicio de sesion (ver src/utils/geoip.js).
+// mostrar el pais de cada inicio de sesion y alertar los accesos desde fuera
+// de Colombia (ver src/utils/geoip.js y alertas-acceso.service.js).
 //
-// Base: "IP to City Lite" de DB-IP (https://db-ip.com/db/lite.php), gratuita,
+// Base: "IP to Country Lite" de DB-IP (https://db-ip.com/db/lite.php), gratuita,
 // sin cuenta, licencia CC BY 4.0 (por eso el panel muestra "IP Geolocation by
 // DB-IP"). Se publica una version nueva cada mes; correr este script una vez
 // al mes basta (las IP cambian de dueno/ciudad con el tiempo).
@@ -63,7 +64,7 @@ async function main() {
   const meses = [mesIso(hoy), mesIso(anterior)];
 
   for (const mes of meses) {
-    const url = `https://download.db-ip.com/free/dbip-city-lite-${mes}.mmdb.gz`;
+    const url = `https://download.db-ip.com/free/dbip-country-lite-${mes}.mmdb.gz`;
     console.log(`Descargando ${url} ...`);
     try {
       await descargar(url, temporal);
@@ -72,6 +73,12 @@ async function main() {
       fs.renameSync(temporal, destino);
       const mb = (fs.statSync(destino).size / 1024 / 1024).toFixed(0);
       console.log(`\nOK: base GeoIP ${mes} guardada en ${destino} (${mb} MB).`);
+      // La primera version usaba la base con ciudad (~125 MB); ya no se lee.
+      const vieja = path.join(path.dirname(destino), "dbip-city-lite.mmdb");
+      if (vieja !== destino && fs.existsSync(vieja)) {
+        fs.rmSync(vieja, { force: true });
+        console.log(`Borrada la base anterior con ciudades (${vieja}), ya no se usa.`);
+      }
       return;
     } catch (error) {
       fs.rmSync(temporal, { force: true });
@@ -79,7 +86,7 @@ async function main() {
     }
   }
 
-  console.error("No se pudo descargar la base GeoIP. El panel de Accesos sigue funcionando, solo sin ciudad/pais.");
+  console.error("No se pudo descargar la base GeoIP. El panel de Accesos sigue funcionando, solo sin pais.");
   process.exit(1);
 }
 

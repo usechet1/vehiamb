@@ -9,6 +9,36 @@ async function registrar(log) {
   return db.run(`INSERT INTO logs_acceso (${CREATE_FIELDS.join(", ")}) VALUES (${placeholders})`, values);
 }
 
+// Inicios de sesion exitosos del usuario desde un pais en las ultimas N
+// horas (incluye el que se acaba de registrar).
+async function contarExitososDesdePais(usuarioId, paisCodigo, horas) {
+  const row = await db.get(
+    `
+      SELECT COUNT(*) AS total
+      FROM logs_acceso
+      WHERE usuario_id = ? AND resultado = 'exitoso' AND pais_codigo = ?
+        AND creado_en >= NOW() - (? * INTERVAL '1 hour')
+    `,
+    [usuarioId, paisCodigo, horas]
+  );
+  return Number(row?.total || 0);
+}
+
+// Intentos con contrasena incorrecta sobre la cuenta en los ultimos N
+// minutos (incluye el que se acaba de registrar).
+async function contarFallidosRecientes(usuarioId, minutos) {
+  const row = await db.get(
+    `
+      SELECT COUNT(*) AS total
+      FROM logs_acceso
+      WHERE usuario_id = ? AND resultado = 'credenciales_invalidas'
+        AND creado_en >= NOW() - (? * INTERVAL '1 minute')
+    `,
+    [usuarioId, minutos]
+  );
+  return Number(row?.total || 0);
+}
+
 async function findAll({ page = 1, limit = 20, resultado, desde, hasta, search } = {}, empresaId) {
   const conditions = ["l.empresa_id = ?"];
   const values = [empresaId];
@@ -87,4 +117,4 @@ async function contarUsuariosActivos(desde, hasta, empresaId) {
   return Number(row?.total || 0);
 }
 
-module.exports = { registrar, findAll, contarLoginsPorDia, contarUsuariosActivos };
+module.exports = { registrar, findAll, contarLoginsPorDia, contarUsuariosActivos, contarExitososDesdePais, contarFallidosRecientes };

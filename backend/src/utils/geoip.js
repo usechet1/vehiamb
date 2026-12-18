@@ -3,15 +3,23 @@ const net = require("net");
 const path = require("path");
 const maxmind = require("maxmind");
 
-// Ubicacion aproximada (ciudad / region / pais) de una IP, consultando una
-// base GeoIP LOCAL (archivo .mmdb en disco) -- nunca se envia la IP a un
-// servicio externo. La base se descarga/actualiza con
-// scripts/actualizar-geoip.js (DB-IP "IP to City Lite", CC BY 4.0).
+// Pais de una IP, consultando una base GeoIP LOCAL (archivo .mmdb en disco)
+// -- nunca se envia la IP a un servicio externo. La base se descarga/
+// actualiza con scripts/actualizar-geoip.js (DB-IP "IP to Country Lite",
+// CC BY 4.0).
+//
+// Solo pais, a proposito: es el dato en que la base acierta casi siempre y
+// el que sirve para detectar un acceso raro (todos los usuarios estan en
+// Colombia). La ciudad (base "City Lite") fallaba mucho con datos moviles --
+// salia la ciudad del operador, casi siempre Bogota -- y costaba ~126 MB de
+// RAM permanentes en el backend; la de pais ocupa ~10 MB. Si algun dia se
+// cambia a una base con ciudad, este archivo ya la lee (campos ciudad/region).
 //
 // Si el archivo no existe la app funciona igual: ubicarIp devuelve null y el
-// panel de Accesos simplemente no muestra ciudad/pais.
+// panel de Accesos simplemente no muestra el pais (ni se alertan accesos
+// desde el exterior).
 
-const RUTA_GEOIP_POR_DEFECTO = path.join(__dirname, "..", "..", "data", "geoip", "dbip-city-lite.mmdb");
+const RUTA_GEOIP_POR_DEFECTO = path.join(__dirname, "..", "..", "data", "geoip", "dbip-country-lite.mmdb");
 const rutaBase = () => process.env.GEOIP_DB_PATH || RUTA_GEOIP_POR_DEFECTO;
 
 // Rangos que no tienen ubicacion publica (red de la oficina, el propio
@@ -40,7 +48,7 @@ function abrirLector() {
   if (!fs.existsSync(ruta)) {
     if (!avisoSinBase) {
       avisoSinBase = true;
-      console.warn(`[geoip] No existe ${ruta}: Accesos se muestra sin ciudad/pais. Descargala con "node scripts/actualizar-geoip.js".`);
+      console.warn(`[geoip] No existe ${ruta}: Accesos se muestra sin pais. Descargala con "node scripts/actualizar-geoip.js".`);
     }
     // Se vuelve a intentar en la proxima consulta (por si la descargan sin
     // reiniciar el backend).
