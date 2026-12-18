@@ -281,8 +281,15 @@ window.VehiAmb.auth = {
         return;
     }
 
-    window.VehiAmb.auth.requirePageAccess().catch((error) => {
-        console.error("No fue posible validar permisos:", error);
-        redirectToLogin();
-    });
+    // auth-guard.js (en el <head>) dejo la pagina oculta: solo se muestra
+    // cuando el servidor confirmo la sesion y el permiso de esta pagina. Si
+    // requirePageAccess devuelve null es porque ya esta redirigiendo.
+    window.VehiAmb.auth.requirePageAccess()
+        .then((user) => {
+            if (user) document.documentElement.classList.remove("auth-pendiente");
+        })
+        .catch((error) => {
+            console.error("No fue posible validar permisos:", error);
+            redirectToLogin();
+        });
 })();
