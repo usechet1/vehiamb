@@ -139,14 +139,38 @@ function destruirChart(id) {
     }
 }
 
+function sumarDiasISO(fechaIso, dias) {
+    const fecha = new Date(`${fechaIso}T00:00:00Z`);
+    fecha.setUTCDate(fecha.getUTCDate() + dias);
+    return fecha.toISOString().slice(0, 10);
+}
+
+// "▲ 25 % vs período anterior (40)". menosEsMejor: para errores, subir es
+// malo (rojo); para uso de la app, subir es bueno (verde).
+function variacionHtml(actual, anterior, { menosEsMejor = false } = {}) {
+    if (anterior === undefined || anterior === null) return "";
+    if (actual === anterior) {
+        return `<div class="kpi-variacion">= Igual que el período anterior (${anterior})</div>`;
+    }
+    const sube = actual > anterior;
+    const bueno = menosEsMejor ? !sube : sube;
+    const clase = bueno ? "kpi-variacion--buena" : "kpi-variacion--mala";
+    const flecha = sube ? "▲" : "▼";
+    const detalle = anterior === 0
+        ? `${flecha} vs 0 en el período anterior`
+        : `${flecha} ${Math.abs(Math.round(((actual - anterior) / anterior) * 100))} % vs período anterior (${anterior})`;
+    return `<div class="kpi-variacion ${clase}">${detalle}</div>`;
+}
+
 function renderMetricasKpis(metricas) {
     const totalLogins = metricas.uso.logins_por_dia.reduce((suma, f) => suma + f.total, 0);
     const totalErrores = metricas.salud.errores_por_dia.reduce((suma, f) => suma + f.total, 0);
+    const anterior = metricas.comparacion || {};
 
     const tarjetas = [
-        { label: "Usuarios activos en el período", valor: metricas.uso.usuarios_activos, accent: "var(--color-primary)" },
-        { label: "Inicios de sesión exitosos", valor: totalLogins, accent: "var(--color-success)" },
-        { label: "Errores del sistema", valor: totalErrores, accent: totalErrores > 0 ? "var(--color-primary)" : "var(--color-success)" }
+        { label: "Usuarios activos en el período", valor: metricas.uso.usuarios_activos, accent: "var(--color-primary)", variacion: variacionHtml(metricas.uso.usuarios_activos, anterior.usuarios_activos) },
+        { label: "Inicios de sesión exitosos", valor: totalLogins, accent: "var(--color-success)", variacion: variacionHtml(totalLogins, anterior.logins) },
+        { label: "Errores del sistema", valor: totalErrores, accent: totalErrores > 0 ? "var(--color-primary)" : "var(--color-success)", variacion: variacionHtml(totalErrores, anterior.errores, { menosEsMejor: true }) }
     ];
 
     if (metricas.empresas_activas !== undefined) {
@@ -157,49 +181,91 @@ function renderMetricasKpis(metricas) {
         <div class="kpi-card" style="--kpi-accent: ${tarjeta.accent}">
             <div class="kpi-label">${escapeHtml(tarjeta.label)}</div>
             <div class="kpi-value">${tarjeta.valor}</div>
+            ${tarjeta.variacion || ""}
         </div>
     `).join("");
 }
 
-function renderMetricasGraficas(metricas) {
-    const cfg = {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { display: false } }
-    };
+// Grafica por dia del periodo + linea punteada del periodo anterior (mismo
+// numero de dias, alineado dia a dia: el dia 1 contra el dia 1). Eje Y en
+// enteros: son conteos, no tiene sentido "13,8 inicios de sesion".
+function graficaPorDia(canvasId, { serie, serieAnterior, etiqueta, color, relleno }) {
+    const muchosDias = serie.length > 31;
+    const canvas = document.getElementById(canvasId);
+    // Cuantas fechas caben en el eje sin pegarse (~90px cada una): en el
+    // celular 4, en escritorio hasta 8.
+    const anchoGrafica = canvas.parentElement?.clientWidth || 600;
+    const maxFechas = Math.max(3, Math.min(8, Math.floor(anchoGrafica / 90)));
+    const datasets = [{
+        label: etiqueta,
+        data: serie.map((f) => f.total),
+        borderColor: color,
+        backgroundColor: relleno,
+        fill: true,
+        // "monotone": curva suave que nunca pasa por encima/debajo de los
+        // valores reales (con tension normal un 1 -> 0 dibujaba -0,2).
+        cubicInterpolationMode: "monotone",
+        pointRadius: muchosDias ? 0 : 3,
+        pointHoverRadius: 5
+    }];
 
-    destruirChart("loginsPorDia");
-    chartInstances.loginsPorDia = new Chart(document.getElementById("chartLoginsPorDia"), {
+    if (serieAnterior?.length) {
+        datasets.push({
+            label: "Período anterior",
+            data: serieAnterior.map((f) => f.total),
+            borderColor: "#9aa3b2",
+            borderDash: [6, 4],
+            borderWidth: 1.5,
+            fill: false,
+            cubicInterpolationMode: "monotone",
+            pointRadius: 0,
+            pointHoverRadius: 4
+        });
+    }
+
+    return new Chart(canvas, {
         type: "line",
-        data: {
-            labels: metricas.uso.logins_por_dia.map((f) => formatFechaCorta(f.fecha)),
-            datasets: [{
-                label: "Logins",
-                data: metricas.uso.logins_por_dia.map((f) => f.total),
-                borderColor: "#b21f2d",
-                backgroundColor: "rgba(178, 31, 45, 0.12)",
-                fill: true,
-                tension: 0.3
-            }]
-        },
-        options: cfg
+        data: { labels: serie.map((f) => formatFechaCorta(f.fecha)), datasets },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: "index", intersect: false },
+            plugins: {
+                legend: { display: true, position: "bottom", labels: { boxWidth: 14, boxHeight: 2, padding: 14 } },
+                tooltip: {
+                    callbacks: {
+                        title: (items) => formatDate(serie[items[0].dataIndex]?.fecha),
+                        label: (ctx) => ctx.datasetIndex === 0
+                            ? `${etiqueta}: ${ctx.parsed.y}`
+                            : `Período anterior (${formatFechaCorta(serieAnterior[ctx.dataIndex]?.fecha)}): ${ctx.parsed.y}`
+                    }
+                }
+            },
+            scales: {
+                y: { beginAtZero: true, suggestedMax: 4, ticks: { precision: 0 } },
+                x: { ticks: { maxTicksLimit: maxFechas, maxRotation: 0, autoSkip: true } }
+            }
+        }
+    });
+}
+
+function renderMetricasGraficas(metricas) {
+    destruirChart("loginsPorDia");
+    chartInstances.loginsPorDia = graficaPorDia("chartLoginsPorDia", {
+        serie: metricas.uso.logins_por_dia,
+        serieAnterior: metricas.uso.logins_por_dia_anterior,
+        etiqueta: "Inicios de sesión",
+        color: "#b21f2d",
+        relleno: "rgba(178, 31, 45, 0.12)"
     });
 
     destruirChart("erroresPorDia");
-    chartInstances.erroresPorDia = new Chart(document.getElementById("chartErroresPorDia"), {
-        type: "line",
-        data: {
-            labels: metricas.salud.errores_por_dia.map((f) => formatFechaCorta(f.fecha)),
-            datasets: [{
-                label: "Errores",
-                data: metricas.salud.errores_por_dia.map((f) => f.total),
-                borderColor: "#c0392b",
-                backgroundColor: "rgba(192, 57, 43, 0.12)",
-                fill: true,
-                tension: 0.3
-            }]
-        },
-        options: cfg
+    chartInstances.erroresPorDia = graficaPorDia("chartErroresPorDia", {
+        serie: metricas.salud.errores_por_dia,
+        serieAnterior: metricas.salud.errores_por_dia_anterior,
+        etiqueta: "Errores",
+        color: "#c0392b",
+        relleno: "rgba(192, 57, 43, 0.12)"
     });
 }
 
@@ -237,6 +303,10 @@ async function cargarMetricas() {
         });
         metricasDesde.value = metricas.rango.desde;
         metricasHasta.value = metricas.rango.hasta;
+        marcarRangoActivo(metricas.rango);
+        metricasComparacionNota.textContent = metricas.rango_anterior
+            ? `${metricas.rango.dias} días · comparado con el período anterior: ${formatDate(metricas.rango_anterior.desde)} – ${formatDate(metricas.rango_anterior.hasta)}`
+            : "";
 
         renderMetricasKpis(metricas);
         renderMetricasGraficas(metricas);
@@ -247,6 +317,28 @@ async function cargarMetricas() {
         window.VehiAmb.ui.showMessage(mensaje, error.message || "No se pudieron cargar las métricas", "error");
     }
 }
+
+// Botones 7 / 30 / 90 dias: siempre terminan hoy. Si las fechas se eligen a
+// mano y coinciden con uno de ellos, se marca igual.
+const metricasComparacionNota = document.getElementById("metricasComparacionNota");
+const metricasRangoBotones = [...document.querySelectorAll("[data-rango-dias]")];
+
+function marcarRangoActivo(rango) {
+    metricasRangoBotones.forEach((boton) => {
+        const activo = rango.hasta === hoyISO() && Number(boton.dataset.rangoDias) === rango.dias;
+        boton.classList.toggle("is-activo", activo);
+        boton.setAttribute("aria-pressed", activo ? "true" : "false");
+    });
+}
+
+metricasRangoBotones.forEach((boton) => {
+    boton.addEventListener("click", () => {
+        const hasta = hoyISO();
+        metricasHasta.value = hasta;
+        metricasDesde.value = sumarDiasISO(hasta, -(Number(boton.dataset.rangoDias) - 1));
+        cargarMetricas();
+    });
+});
 
 document.getElementById("metricasFilterForm").addEventListener("submit", (event) => event.preventDefault());
 metricasDesde.addEventListener("change", cargarMetricas);
@@ -801,7 +893,8 @@ notificacionesTableBody.addEventListener("click", (event) => {
 });
 
 document.addEventListener("DOMContentLoaded", () => {
-    metricasDesde.value = hoyISO();
+    // Metricas sin fechas: el backend usa los ultimos 30 dias. (Antes se
+    // ponia "Desde = hoy" y la grafica mostraba un solo punto.)
     registroDesde.value = hoyISO();
 
     // Enlace desde una alerta de seguridad (accion "ver_accesos"):

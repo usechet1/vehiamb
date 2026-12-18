@@ -61,14 +61,18 @@ async function findAll({ page = 1, limit = 20, status_code: statusCode, desde, h
   };
 }
 
+// Dias segun el calendario de Bogota, igual que contarLoginsPorDia
+// (logs-acceso.repository.js).
 async function contarErroresPorDia(desde, hasta, empresaId) {
   return db.all(
     `
-      SELECT DATE(creado_en) AS fecha, COUNT(*) AS total
+      SELECT to_char((creado_en AT TIME ZONE 'America/Bogota')::date, 'YYYY-MM-DD') AS fecha, COUNT(*) AS total
       FROM logs_errores
-      WHERE empresa_id = ? AND creado_en >= ? AND creado_en < (?::date + INTERVAL '1 day')
-      GROUP BY DATE(creado_en)
-      ORDER BY fecha ASC
+      WHERE empresa_id = ?
+        AND creado_en >= (?::date)::timestamp AT TIME ZONE 'America/Bogota'
+        AND creado_en < (?::date + 1)::timestamp AT TIME ZONE 'America/Bogota'
+      GROUP BY 1
+      ORDER BY 1 ASC
     `,
     [empresaId, desde, hasta]
   );

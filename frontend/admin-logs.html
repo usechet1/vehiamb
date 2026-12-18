@@ -35,16 +35,24 @@
             <div id="adminLogsBloqueMetricas">
                 <section class="section-card">
                     <div class="section-card-body">
-                        <form id="metricasFilterForm" class="filter-form" style="flex-direction: row; align-items: center; gap: 10px;">
-                            <div class="form-group">
-                                <label>Desde</label>
-                                <input type="date" id="metricasDesde">
+                        <form id="metricasFilterForm" class="filter-form metricas-filtros">
+                            <div class="metricas-rangos" role="group" aria-label="Período">
+                                <button type="button" class="metricas-rango" data-rango-dias="7">7 días</button>
+                                <button type="button" class="metricas-rango" data-rango-dias="30">30 días</button>
+                                <button type="button" class="metricas-rango" data-rango-dias="90">90 días</button>
                             </div>
-                            <div class="form-group">
-                                <label>Hasta</label>
-                                <input type="date" id="metricasHasta">
+                            <div class="metricas-fechas">
+                                <div class="form-group">
+                                    <label for="metricasDesde">Desde</label>
+                                    <input type="date" id="metricasDesde">
+                                </div>
+                                <div class="form-group">
+                                    <label for="metricasHasta">Hasta</label>
+                                    <input type="date" id="metricasHasta">
+                                </div>
                             </div>
                         </form>
+                        <p id="metricasComparacionNota" class="field-help metricas-comparacion-nota"></p>
 
                         <div id="metricasKpisGrid" class="kpis-grid"></div>
 

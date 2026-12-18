@@ -91,14 +91,22 @@ async function findAll({ page = 1, limit = 20, resultado, desde, hasta, search }
   };
 }
 
+// Metricas del panel admin: los dias se cuentan segun el calendario de
+// Bogota, no el del servidor (un login a las 8 pm de Bogota ya es "manana"
+// en UTC). fecha sale como texto AAAA-MM-DD para no depender de la zona
+// horaria al convertirla en JS.
+const DIA_BOGOTA = "(creado_en AT TIME ZONE 'America/Bogota')::date";
+const RANGO_BOGOTA = `creado_en >= (?::date)::timestamp AT TIME ZONE 'America/Bogota'
+        AND creado_en < (?::date + 1)::timestamp AT TIME ZONE 'America/Bogota'`;
+
 async function contarLoginsPorDia(desde, hasta, empresaId) {
   return db.all(
     `
-      SELECT DATE(creado_en) AS fecha, COUNT(*) AS total
+      SELECT to_char(${DIA_BOGOTA}, 'YYYY-MM-DD') AS fecha, COUNT(*) AS total
       FROM logs_acceso
-      WHERE empresa_id = ? AND resultado = 'exitoso' AND creado_en >= ? AND creado_en < (?::date + INTERVAL '1 day')
-      GROUP BY DATE(creado_en)
-      ORDER BY fecha ASC
+      WHERE empresa_id = ? AND resultado = 'exitoso' AND ${RANGO_BOGOTA}
+      GROUP BY 1
+      ORDER BY 1 ASC
     `,
     [empresaId, desde, hasta]
   );
@@ -110,7 +118,7 @@ async function contarUsuariosActivos(desde, hasta, empresaId) {
       SELECT COUNT(DISTINCT usuario_id) AS total
       FROM logs_acceso
       WHERE empresa_id = ? AND resultado = 'exitoso' AND usuario_id IS NOT NULL
-        AND creado_en >= ? AND creado_en < (?::date + INTERVAL '1 day')
+        AND ${RANGO_BOGOTA}
     `,
     [empresaId, desde, hasta]
   );
