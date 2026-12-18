@@ -280,13 +280,93 @@ const ACCESO_RESULTADO_CLASS = {
     usuario_inactivo: "badge-amarillo"
 };
 
+// ── Navegador legible ──────────────────────────────────────────────────
+// "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ... Chrome/
+// 159.0.0.0 Safari/537.36" -> "Chrome 159 · Windows · Escritorio". El orden
+// de las reglas importa: Edge, Opera y Samsung tambien dicen "Chrome", y
+// Chrome tambien dice "Safari". Notas: Windows 11 se identifica igual que
+// Windows 10 y macOS/Android congelan su version en el texto, por eso no se
+// muestra la version del sistema salvo en iOS (que si es confiable).
+const NAVEGADORES_UA = [
+    [/EdgiOS\/(\d+)/, "Edge"],
+    [/Edg(?:e|A)?\/(\d+)/, "Edge"],
+    [/OPR\/(\d+)/, "Opera"],
+    [/SamsungBrowser\/(\d+)/, "Samsung Internet"],
+    [/CriOS\/(\d+)/, "Chrome"],
+    [/FxiOS\/(\d+)/, "Firefox"],
+    [/Firefox\/(\d+)/, "Firefox"],
+    [/Chrome\/(\d+)/, "Chrome"],
+    [/Version\/(\d+(?:\.\d+)?).*Safari\//, "Safari"]
+];
+
+function describirNavegador(userAgent) {
+    const ua = String(userAgent || "");
+    if (!ua) return null;
+
+    let navegador = null;
+    for (const [regex, nombre] of NAVEGADORES_UA) {
+        const coincide = ua.match(regex);
+        if (coincide) {
+            navegador = `${nombre} ${coincide[1]}`;
+            break;
+        }
+    }
+    // Navegadores integrados de apps (WhatsApp, Instagram...) en iPhone no
+    // traen "Version/": se reconocen como WebView.
+    if (!navegador && /AppleWebKit/.test(ua) && /Mobile\//.test(ua)) navegador = "Navegador de app";
+
+    let sistema = null;
+    const ios = ua.match(/(?:iPhone|CPU) OS (\d+)(?:_(\d+))?/);
+    if (/iPad/.test(ua)) sistema = ios ? `iPadOS ${ios[1]}` : "iPadOS";
+    else if (/iPhone|iPod/.test(ua)) sistema = ios ? `iOS ${ios[1]}${ios[2] ? "." + ios[2] : ""}` : "iOS";
+    else if (/Android/.test(ua)) sistema = "Android";
+    else if (/Windows/.test(ua)) sistema = "Windows";
+    else if (/CrOS/.test(ua)) sistema = "ChromeOS";
+    else if (/Mac OS X|Macintosh/.test(ua)) sistema = "macOS";
+    else if (/Linux/.test(ua)) sistema = "Linux";
+
+    let dispositivo = "Escritorio";
+    if (/iPad|Tablet/.test(ua) || (/Android/.test(ua) && !/Mobile/.test(ua))) dispositivo = "Tableta";
+    else if (/Mobi|iPhone|iPod|Android/.test(ua)) dispositivo = "Celular";
+
+    // Clientes que no son navegador (scripts, curl, monitoreo): se deja ver
+    // el comienzo del texto en vez de inventar "Escritorio".
+    if (!navegador && !sistema) {
+        const programa = ua.split(/[\s(]/)[0];
+        return programa ? `Otro: ${programa.slice(0, 40)}` : null;
+    }
+
+    return [navegador, sistema, dispositivo].filter(Boolean).join(" · ");
+}
+
+// ── Ubicacion (base GeoIP local del backend) ───────────────────────────
+function describirUbicacion(ubicacion, { conRegion = false } = {}) {
+    if (!ubicacion) return null;
+    if (ubicacion.red_local) return "Red local";
+    const partes = [ubicacion.ciudad];
+    // La region solo si agrega algo: "Bogotá, Bogota D.C." sobra.
+    const sinTildes = (texto) => String(texto || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    if (conRegion && ubicacion.region && !sinTildes(ubicacion.region).startsWith(sinTildes(ubicacion.ciudad) || "\u0000")) {
+        partes.push(ubicacion.region);
+    }
+    partes.push(ubicacion.pais);
+    return partes.filter(Boolean).join(", ") || null;
+}
+
 function renderAccesosRow(item, indice) {
+    const navegador = describirNavegador(item.user_agent);
+    const ubicacion = describirUbicacion(item.ubicacion);
+    // Un acceso desde fuera de Colombia se resalta: es lo primero que hay
+    // que mirar si se investiga un acceso raro.
+    const fueraDelPais = item.ubicacion?.pais_codigo && item.ubicacion.pais_codigo !== "CO";
     return `
         <tr>
             <td>${formatDateTime(item.creado_en)}</td>
             <td>${escapeHtml(item.email_intentado)}</td>
             <td>${escapeHtml(item.usuario_nombre) || "--"}</td>
             <td><span class="badge ${ACCESO_RESULTADO_CLASS[item.resultado] || "badge-amarillo"}">${ACCESO_RESULTADO_LABEL[item.resultado] || item.resultado}</span></td>
+            <td class="acceso-td-texto">${escapeHtml(navegador) || "--"}</td>
+            <td class="acceso-td-texto">${ubicacion ? (fueraDelPais ? `<span class="badge badge-amarillo" title="Acceso desde fuera de Colombia">${escapeHtml(ubicacion)}</span>` : escapeHtml(ubicacion)) : "--"}</td>
             <td><button type="button" class="btn-secondary" data-acceso-detalle="${indice}">${escapeHtml(item.ip) || "--"}</button></td>
         </tr>
     `;
@@ -294,7 +374,7 @@ function renderAccesosRow(item, indice) {
 
 async function cargarAccesos() {
     try {
-        accesosTableBody.innerHTML = '<tr><td colspan="5" class="dash-empty">Cargando...</td></tr>';
+        accesosTableBody.innerHTML = '<tr><td colspan="7" class="dash-empty">Cargando...</td></tr>';
         const resultado = await window.VehiAmb.api.getLogsAcceso({
             search: accesosSearch.value.trim() || undefined,
             resultado: accesosResultado.value || undefined,
@@ -309,7 +389,7 @@ async function cargarAccesos() {
 
         accesosTableBody.innerHTML = resultado.items.length
             ? resultado.items.map(renderAccesosRow).join("")
-            : '<tr><td colspan="5" class="dash-empty">Sin resultados</td></tr>';
+            : '<tr><td colspan="7" class="dash-empty">Sin resultados</td></tr>';
 
         accesosSummary.textContent = `${resultado.total} registros encontrados`;
         accesosListSummary.textContent = `Página ${resultado.page} de ${resultado.totalPages} · ${resultado.total} registros`;
@@ -318,7 +398,7 @@ async function cargarAccesos() {
         accesosCargados = true;
     } catch (error) {
         console.error(error);
-        accesosTableBody.innerHTML = '<tr><td colspan="5" class="dash-empty">No fue posible cargar los accesos</td></tr>';
+        accesosTableBody.innerHTML = '<tr><td colspan="7" class="dash-empty">No fue posible cargar los accesos</td></tr>';
     }
 }
 
@@ -361,8 +441,15 @@ accesosTableBody.addEventListener("click", (event) => {
             <p><strong>Usuario:</strong> ${escapeHtml(item.usuario_nombre) || "No identificado"}</p>
             <p><strong>Resultado:</strong> ${ACCESO_RESULTADO_LABEL[item.resultado] || item.resultado}</p>
             <p><strong>IP:</strong> ${escapeHtml(item.ip) || "--"}</p>
-            <p><strong>Navegador / dispositivo:</strong></p>
-            <p class="field-help">${escapeHtml(item.user_agent) || "No disponible"}</p>
+            <p><strong>Ubicación aproximada:</strong> ${escapeHtml(describirUbicacion(item.ubicacion, { conRegion: true })) || "No disponible"}</p>
+            <p><strong>Navegador / dispositivo:</strong> ${escapeHtml(describirNavegador(item.user_agent)) || "No disponible"}</p>
+            ${item.user_agent ? `
+                <details class="acceso-ua-original">
+                    <summary>Ver texto original del navegador</summary>
+                    <code>${escapeHtml(item.user_agent)}</code>
+                </details>
+            ` : ""}
+            ${item.ubicacion && !item.ubicacion.red_local ? '<p class="field-help">Ubicación según la IP; puede indicar la ciudad del operador y no la exacta. IP Geolocation by <a href="https://db-ip.com" target="_blank" rel="noopener">DB-IP</a>.</p>' : ""}
         `
     );
 });

@@ -1,6 +1,6 @@
 const db = require("../database/query");
 
-const CREATE_FIELDS = ["usuario_id", "empresa_id", "email_intentado", "resultado", "ip", "user_agent"];
+const CREATE_FIELDS = ["usuario_id", "empresa_id", "email_intentado", "resultado", "ip", "user_agent", "ciudad", "region", "pais", "pais_codigo"];
 
 async function registrar(log) {
   const values = CREATE_FIELDS.map((field) => log[field] ?? null);

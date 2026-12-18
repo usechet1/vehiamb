@@ -8,14 +8,24 @@ const { createAuthToken, verifyAuthToken } = require("../utils/token");
 const { generarTokenReset, hashTokenReset } = require("../utils/reset-token");
 const { getTransporter } = require("../utils/mailer");
 const env = require("../config/env");
+const { ubicarIp } = require("../utils/geoip");
 
 const RESET_TOKEN_VIGENCIA_HORAS = 1;
 
 // Fire-and-forget: un fallo al guardar el log de acceso nunca puede romper
 // el login (mismo criterio que notificarUsuarioCreado en usuarios.service.js).
+// La ubicacion sale de la base GeoIP local (utils/geoip.js, sin llamadas
+// externas); si no esta disponible se guarda el acceso igual, sin ciudad.
 function registrarAcceso(data) {
-  logsAccesoRepository
-    .registrar(data)
+  ubicarIp(data.ip)
+    .catch(() => null)
+    .then((ubicacion) => logsAccesoRepository.registrar({
+      ...data,
+      ciudad: ubicacion?.ciudad ?? null,
+      region: ubicacion?.region ?? null,
+      pais: ubicacion?.pais ?? null,
+      pais_codigo: ubicacion?.pais_codigo ?? null
+    }))
     .catch((error) => console.error("No fue posible registrar el log de acceso:", error.message));
 }
 

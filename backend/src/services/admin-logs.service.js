@@ -1,5 +1,6 @@
 const db = require("../database/query");
 const logsAccesoRepository = require("../repositories/logs-acceso.repository");
+const { ubicarIp } = require("../utils/geoip");
 const logsRegistroRepository = require("../repositories/logs-registro.repository");
 const logsErroresRepository = require("../repositories/logs-errores.repository");
 const importacionesRepository = require("../repositories/importaciones.repository");
@@ -29,8 +30,21 @@ function rangoPorDefecto(filters = {}) {
   return { desde, hasta };
 }
 
+// Cada acceso sale con "ubicacion" lista para mostrar. Si la fila no la
+// guardo (accesos anteriores a la base GeoIP), se calcula al vuelo con la
+// base local -- es una busqueda en memoria, no una llamada externa.
 async function listAccesos(filters, empresaId) {
-  return logsAccesoRepository.findAll(filters, empresaId);
+  const resultado = await logsAccesoRepository.findAll(filters, empresaId);
+  const items = await Promise.all(
+    resultado.items.map(async (item) => {
+      const guardada = item.pais || item.ciudad
+        ? { ciudad: item.ciudad, region: item.region, pais: item.pais, pais_codigo: item.pais_codigo }
+        : null;
+      const ubicacion = guardada || (await ubicarIp(item.ip).catch(() => null));
+      return { ...item, ubicacion };
+    })
+  );
+  return { ...resultado, items };
 }
 
 async function listRegistro(filters, empresaId) {

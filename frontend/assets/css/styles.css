@@ -9544,3 +9544,50 @@ button.resumen-vehiculo {
         margin: 0;
     }
 }
+
+
+/* Panel admin > Accesos: texto original del navegador en un desplegable y
+   credito de la base GeoIP (DB-IP Lite, licencia CC BY 4.0). */
+.acceso-ua-original {
+    margin: 4px 0 14px;
+}
+
+.acceso-ua-original summary {
+    cursor: pointer;
+    color: var(--color-muted);
+    font-size: 0.84rem;
+    font-weight: 650;
+}
+
+.acceso-ua-original code {
+    display: block;
+    margin-top: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-2);
+    color: var(--color-ink-soft);
+    font-size: 0.78rem;
+    line-height: 1.45;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+/* Navegador y ubicacion pueden partirse en dos lineas: con nowrap la tabla
+   se pasaba del ancho y la IP quedaba cortada a la derecha. */
+.import-table td.acceso-td-texto {
+    min-width: 130px;
+    max-width: 210px;
+    white-space: normal;
+    line-height: 1.35;
+}
+
+.acceso-geo-credito {
+    margin: 8px 0 0;
+    font-size: 0.75rem;
+}
+
+.acceso-geo-credito a {
+    color: inherit;
+    text-decoration: underline;
+}

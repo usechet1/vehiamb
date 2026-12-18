@@ -28,3 +28,6 @@ backend/debug/
 # OS/editor
 .DS_Store
 Thumbs.db
+
+# Base GeoIP local (se descarga con backend/scripts/actualizar-geoip.js, ~130 MB)
+backend/data/geoip/

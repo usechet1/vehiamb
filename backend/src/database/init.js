@@ -1804,6 +1804,14 @@ ensurePostgresTables()
     ensureColumn("notificaciones", "vehiculo_id", "BIGINT REFERENCES vehiculos(id) ON DELETE SET NULL"),
     ensureColumn("notificaciones", "accion_tipo", "TEXT"),
     ensureColumn("notificaciones", "accion_payload", "TEXT"),
+    // Ubicacion aproximada del inicio de sesion (base GeoIP local, ver
+    // utils/geoip.js). Se guarda al momento del acceso: una IP puede cambiar
+    // de ciudad/dueno con el tiempo y para investigar un incidente importa
+    // donde estaba ESE dia.
+    ensureColumn("logs_acceso", "ciudad", "TEXT"),
+    ensureColumn("logs_acceso", "region", "TEXT"),
+    ensureColumn("logs_acceso", "pais", "TEXT"),
+    ensureColumn("logs_acceso", "pais_codigo", "TEXT"),
     ensureColumn("notificaciones", "estado", "TEXT NOT NULL DEFAULT 'no_leida'"),
     ensureColumn("notificaciones", "updated_at", "TIMESTAMPTZ NOT NULL DEFAULT NOW()"),
     ensureColumn("importaciones_config_vehiculos", "hash_archivo", "TEXT"),
