@@ -33,13 +33,19 @@ const gpsRoutes = require("./routes/gps.routes");
 const novedadesRoutes = require("./routes/novedades.routes");
 const automationRoutes = require("./routes/automation.routes");
 const { apiLimiter } = require("./middlewares/rate-limit");
+const { ipReal } = require("./middlewares/ip-real");
 
 const app = express();
 
-// Sin esto, req.ip resuelve la IP del proxy/balanceador en produccion, no la
-// del cliente real -- necesario para que logs_acceso/logs_errores (panel
-// admin) guarden una IP util, y beneficia de paso al rate limiter por IP.
-app.set("trust proxy", 1);
+// Sin esto, req.ip resuelve la IP del proxy en produccion, no la del cliente
+// real -- necesario para que logs_acceso/logs_errores (panel admin) guarden
+// una IP util y para que el rate limiter cuente por usuario. En produccion
+// hay DOS saltos locales (cloudflared y nginx, ambos en 127.0.0.1): con
+// "trust proxy 1" req.ip quedaba siempre en 127.0.0.1. "loopback" confia en
+// todos los saltos locales y se detiene en la primera IP externa. Ver
+// middlewares/ip-real.js.
+app.set("trust proxy", "loopback");
+app.use(ipReal);
 
 app.use(cors({ origin: env.corsOrigin }));
 app.use(express.json({ limit: "1mb" }));
